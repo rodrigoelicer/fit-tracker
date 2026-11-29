@@ -1,4 +1,8 @@
+import { HeaderHeightContext } from 'expo-router/react-navigation';
+import { useContext, useEffect, useState } from 'react';
 import {
+  Keyboard,
+  KeyboardAvoidingView,
   Platform,
   ScrollView,
   StyleSheet,
@@ -11,6 +15,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { spacing, useTheme } from '@/constants/theme';
 
 import { Txt } from './txt';
+
+/** El scroll de una pantalla, tal como lo entrega `scrollRef` (tiene `scrollTo`). */
+export type ScreenScrollView = React.ComponentRef<typeof ScrollView>;
 
 export interface ScreenProps {
   children: React.ReactNode;
@@ -25,6 +32,8 @@ export interface ScreenProps {
   scroll?: boolean;
   /** Barra fija abajo, fuera del scroll (acción principal, temporizador). */
   footer?: React.ReactNode;
+  /** Referencia al scroll de la pantalla, para desplazarlo desde afuera (`scrollTo`). */
+  scrollRef?: React.RefObject<ScreenScrollView | null>;
   contentStyle?: StyleProp<ViewStyle>;
 }
 
@@ -35,14 +44,32 @@ export function Screen({
   titleRight,
   scroll = true,
   footer,
+  scrollRef,
   contentStyle,
 }: ScreenProps) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
+  // Con el teclado abierto, Android informa su alto como margen inferior. De subir el contenido ya
+  // se encarga KeyboardAvoidingView (más abajo); si además se sumara ese margen, subiría el doble.
+  const [keyboardVisible, setKeyboardVisible] = useState(false);
+  useEffect(() => {
+    const show = Keyboard.addListener('keyboardDidShow', () => setKeyboardVisible(true));
+    const hide = Keyboard.addListener('keyboardDidHide', () => setKeyboardVisible(false));
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, []);
+  const bottomInset = keyboardVisible ? 0 : insets.bottom;
   // Solo las pestañas (las que pasan `title`) quedan bajo la barra de estado. En la versión web,
   // que se usa solo para revisar pantallas, las pestañas flotan arriba y hay que dejarles espacio.
   const webTabsOffset = Platform.OS === 'web' ? 64 : 0;
   const paddingTop = title ? insets.top + spacing.lg + webTabsOffset : spacing.lg;
+  // Android dibuja de borde a borde: sin barra fija abajo, el final del contenido quedaría bajo la
+  // barra de navegación del sistema. En las pestañas ese espacio ya lo deja la barra de pestañas.
+  const paddingBottom = spacing.xxl + (title || footer ? 0 : bottomInset);
+  // Alto de la barra superior nativa (0 en las pestañas, que no tienen).
+  const headerHeight = useContext(HeaderHeightContext) ?? 0;
 
   const header = title ? (
     <View style={styles.header}>
@@ -54,15 +81,22 @@ export function Screen({
   ) : null;
 
   return (
-    <View style={[styles.root, { backgroundColor: colors.background }]}>
+    // En Android la app se dibuja de borde a borde y la ventana ya no se achica cuando aparece el
+    // teclado: sin esto, el teclado taparía los campos y la barra fija de abajo.
+    <KeyboardAvoidingView
+      behavior="padding"
+      keyboardVerticalOffset={headerHeight}
+      style={[styles.root, { backgroundColor: colors.background }]}>
       {scroll ? (
         <ScrollView
-          contentContainerStyle={[styles.content, { paddingTop }, contentStyle]}
+          ref={scrollRef}
+          contentContainerStyle={[styles.content, { paddingTop, paddingBottom }, contentStyle]}
           keyboardShouldPersistTaps="handled">
           {header}
           {children}
         </ScrollView>
       ) : (
+        // Sin relleno abajo: la lista que va adentro llega hasta el borde y pone el suyo.
         <View style={[styles.content, styles.fill, { paddingTop }, contentStyle]}>
           {header}
           {children}
@@ -75,13 +109,13 @@ export function Screen({
             {
               backgroundColor: colors.surface,
               borderTopColor: colors.border,
-              paddingBottom: insets.bottom + spacing.md,
+              paddingBottom: bottomInset + spacing.md,
             },
           ]}>
           {footer}
         </View>
       ) : null}
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 
@@ -90,7 +124,6 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   content: {
     paddingHorizontal: spacing.lg,
-    paddingBottom: spacing.xxl,
     gap: spacing.lg,
   },
   header: {

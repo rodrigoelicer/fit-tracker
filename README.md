@@ -36,6 +36,32 @@ npx eas-cli@latest build --platform android --profile preview
 Al terminar entrega un enlace y un código QR para descargar e instalar el APK. El plan gratuito
 permite 15 compilaciones de Android al mes, en cola de baja prioridad.
 
+## Probarla en el emulador de Android
+
+El emulador está instalado en `~/Library/Android` (Java 17, SDK y una imagen de Android 16, unos
+3.6 GB, sin tocar el sistema). Sirve para probar sin el teléfono; usa cerca de 3 GB de memoria
+mientras corre.
+
+```bash
+export ANDROID_HOME="$HOME/Library/Android/sdk"
+export JAVA_HOME="$HOME/Library/Android/jdk-17/Contents/Home"
+export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+
+emulator -avd fit_tracker &      # abre el teléfono virtual
+npx expo start --android         # instala Expo Go ahí y abre la app
+```
+
+Para apagarlo: `adb emu kill`. Para desinstalarlo todo: borrar `~/Library/Android` y
+`~/.android/avd`.
+
+Lo que en Expo Go se comporta distinto que en el APK (comprobado en el emulador):
+
+- El aviso de fin de descanso llega, pero puede retrasarse hasta un par de minutos: Expo Go no
+  tiene el permiso de alarmas exactas. En el APK se programa como alarma exacta.
+- No se puede crear el canal de notificaciones propio ("Descanso"); el aviso sale por el canal por
+  defecto.
+- Tocar la notificación no trae la app al frente.
+
 ## Comandos
 
 ```bash

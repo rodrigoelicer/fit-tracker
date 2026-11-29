@@ -1,0 +1,331 @@
+/**
+ * Temporizador de descanso entre series.
+ *
+ * Estado a nivel de módulo (sin contexto de React); las pantallas lo leen con `useRestTimer()`.
+ * El tiempo restante siempre sale de `endsAt - ahora`, nunca de contar ticks, así que no se desfasa
+ * aunque la app pase un rato en segundo plano. El aviso con el teléfono bloqueado o en otra app lo da
+ * una notificación local programada para `endsAt`. El estado se guarda en `settings` para que la
+ * cuenta sobreviva a que se cierre la app.
+ */
+import * as Haptics from 'expo-haptics';
+import * as Notifications from 'expo-notifications';
+import { useSyncExternalStore } from 'react';
+import { Platform } from 'react-native';
+
+import type { Db } from '@/db/database';
+import { getSetting, setSetting } from '@/db/repo';
+
+export interface RestTimerState {
+  endsAt: number;
+  totalSeconds: number;
+  exerciseName: string | null;
+  notificationId: string | null;
+}
+
+interface Snapshot {
+  state: RestTimerState | null;
+  /** Momento de la última actualización. El restante se calcula contra esto para que el render sea puro. */
+  now: number;
+}
+
+interface PersistedTimer extends RestTimerState {
+  nextUp: string | null;
+}
+
+// Los enums existen en el paquete, pero el plugin de imports de ESLint no los ve a través de su `export *`.
+// eslint-disable-next-line import/namespace
+const { AndroidImportance, AndroidNotificationVisibility } = Notifications;
+
+const CHANNEL_ID = 'rest-timer';
+const SETTING_KEY = 'rest_timer';
+const TICK_MS = 500;
+const MIN_REMAINING_MS = 5000;
+/** Si el descanso terminó hace más que esto (la app estaba en segundo plano), ya avisó la notificación. */
+const LATE_HAPTIC_MS = 3000;
+const DEFAULT_BODY = 'Hora de la siguiente serie.';
+
+const isNative = Platform.OS !== 'web';
+
+let snapshot: Snapshot = { state: null, now: Date.now() };
+let nextUp: string | null = null;
+/** La notificación que de verdad está programada en el sistema (puede ir un paso atrás del estado). */
+let scheduledId: string | null = null;
+let ticker: ReturnType<typeof setInterval> | null = null;
+let finishHapticFor: number | null = null;
+let notificationsReady: Promise<void> | null = null;
+/** Cola para que programar, cancelar y guardar nunca se crucen entre sí. */
+let queue: Promise<void> = Promise.resolve();
+const listeners = new Set<() => void>();
+
+// ---------------------------------------------------------------------------
+// Store
+
+function subscribe(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+function getSnapshot(): Snapshot {
+  return snapshot;
+}
+
+function hasTimer(): boolean {
+  return snapshot.state !== null;
+}
+
+function emit(): void {
+  for (const listener of listeners) listener();
+}
+
+function setTimerState(state: RestTimerState | null): void {
+  snapshot = { state, now: Date.now() };
+  updateTicker();
+  emit();
+}
+
+function updateTicker(): void {
+  const running = snapshot.state !== null && snapshot.now < snapshot.state.endsAt;
+  if (running && ticker === null) {
+    ticker = setInterval(tick, TICK_MS);
+  } else if (!running && ticker !== null) {
+    clearInterval(ticker);
+    ticker = null;
+  }
+}
+
+function tick(): void {
+  const { state } = snapshot;
+  const now = Date.now();
+  snapshot = { state, now };
+  if (state && now >= state.endsAt && finishHapticFor !== state.endsAt) {
+    finishHapticFor = state.endsAt;
+    if (now - state.endsAt < LATE_HAPTIC_MS) hapticSuccess();
+  }
+  updateTicker();
+  emit();
+}
+
+function enqueue(task: () => Promise<void>): Promise<void> {
+  const run = queue.then(task);
+  queue = run.catch(() => {});
+  return run;
+}
+
+// ---------------------------------------------------------------------------
+// Efectos (notificaciones, vibración, guardado). Nada de esto puede romper el registro de una serie.
+
+function hapticSuccess(): void {
+  if (!isNative) return;
+  try {
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+  } catch {
+    // Sin vibración no pasa nada.
+  }
+}
+
+function setupNotifications(): Promise<void> {
+  if (!isNative) return Promise.resolve();
+  notificationsReady ??= (async () => {
+    try {
+      Notifications.setNotificationHandler({
+        handleNotification: async () => ({
+          shouldShowBanner: true,
+          shouldShowList: true,
+          shouldPlaySound: true,
+          shouldSetBadge: false,
+        }),
+      });
+      // En Android 13+ el permiso solo se puede pedir después de crear al menos un canal.
+      if (Platform.OS === 'android') {
+        await Notifications.setNotificationChannelAsync(CHANNEL_ID, {
+          name: 'Descanso',
+          description: 'Avisa cuando termina el descanso entre series.',
+          importance: AndroidImportance.HIGH,
+          vibrationPattern: [0, 400, 200, 400],
+          enableVibrate: true,
+          lockscreenVisibility: AndroidNotificationVisibility.PUBLIC,
+        });
+      }
+      const current = await Notifications.getPermissionsAsync();
+      if (!current.granted && current.canAskAgain) await Notifications.requestPermissionsAsync();
+    } catch (error) {
+      console.warn('No se pudieron preparar las notificaciones de descanso', error);
+    }
+  })();
+  return notificationsReady;
+}
+
+async function scheduleAt(endsAt: number, body: string): Promise<string | null> {
+  if (!isNative) return null;
+  try {
+    await setupNotifications();
+    let delivery: Notifications.NotificationDelivery = 'bestEffort';
+    try {
+      // 'alarmClock' no lo retrasa el ahorro de batería; sin el permiso de alarmas exactas cae solo a 'bestEffort'.
+      const exact = await Notifications.getExactAlarmPermissionsAsync();
+      if (exact.granted) delivery = 'alarmClock';
+    } catch {
+      // Se queda en 'bestEffort'.
+    }
+    return await Notifications.scheduleNotificationAsync({
+      content: { title: 'Descanso terminado', body, data: { type: 'rest-timer' } },
+      trigger: {
+        type: Notifications.SchedulableTriggerInputTypes.DATE,
+        date: new Date(endsAt),
+        channelId: CHANNEL_ID,
+        delivery,
+      },
+    });
+  } catch (error) {
+    console.warn('No se pudo programar el aviso de descanso', error);
+    return null;
+  }
+}
+
+async function cancelNotification(id: string): Promise<void> {
+  if (!isNative) return;
+  try {
+    await Notifications.cancelScheduledNotificationAsync(id);
+  } catch {
+    // Ya no existía.
+  }
+  try {
+    // Si ya se mostró, también se quita de la bandeja.
+    await Notifications.dismissNotificationAsync(id);
+  } catch {
+    // No estaba a la vista.
+  }
+}
+
+async function persist(db: Db): Promise<void> {
+  const { state } = snapshot;
+  const value: PersistedTimer | null = state ? { ...state, nextUp } : null;
+  try {
+    await setSetting(db, SETTING_KEY, value ? JSON.stringify(value) : null);
+  } catch (error) {
+    console.warn('No se pudo guardar el temporizador de descanso', error);
+  }
+}
+
+/** Deja la notificación programada y lo guardado en la base de acuerdo con el estado actual. */
+function syncNotification(db: Db): Promise<void> {
+  return enqueue(async () => {
+    const target = snapshot.state;
+    if (scheduledId !== null) {
+      const previous = scheduledId;
+      scheduledId = null;
+      await cancelNotification(previous);
+    }
+    let id: string | null = null;
+    if (target && target.endsAt > Date.now()) {
+      id = await scheduleAt(target.endsAt, nextUp ?? DEFAULT_BODY);
+    }
+    if (snapshot.state === target) {
+      scheduledId = id;
+      if (target && target.notificationId !== id) setTimerState({ ...target, notificationId: id });
+    } else if (id !== null) {
+      // El estado cambió mientras se programaba; la sincronización que ya está en cola se encarga.
+      await cancelNotification(id);
+    }
+    await persist(db);
+  });
+}
+
+// ---------------------------------------------------------------------------
+// API pública
+
+export function useRestTimer(): {
+  state: RestTimerState | null;
+  remainingSeconds: number;
+  finished: boolean;
+} {
+  const { state, now } = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
+  if (!state) return { state: null, remainingSeconds: 0, finished: false };
+  const remainingMs = state.endsAt - now;
+  return {
+    state,
+    remainingSeconds: Math.max(0, Math.ceil(remainingMs / 1000)),
+    finished: remainingMs <= 0,
+  };
+}
+
+/** true mientras hay un temporizador corriendo o recién terminado. No se vuelve a renderizar en cada tick. */
+export function useHasRestTimer(): boolean {
+  return useSyncExternalStore(subscribe, hasTimer, hasTimer);
+}
+
+export async function initRestTimer(db: Db): Promise<void> {
+  await setupNotifications();
+  await enqueue(async () => {
+    if (snapshot.state !== null) return;
+    let saved: Partial<PersistedTimer> | null = null;
+    try {
+      const raw = await getSetting(db, SETTING_KEY);
+      saved = raw ? (JSON.parse(raw) as Partial<PersistedTimer>) : null;
+    } catch {
+      saved = null;
+    }
+    if (!saved || typeof saved.endsAt !== 'number' || typeof saved.totalSeconds !== 'number') return;
+    if (saved.endsAt <= Date.now()) {
+      try {
+        await setSetting(db, SETTING_KEY, null);
+      } catch {
+        // Se limpia la próxima vez.
+      }
+      return;
+    }
+    nextUp = saved.nextUp ?? null;
+    scheduledId = saved.notificationId ?? null;
+    setTimerState({
+      endsAt: saved.endsAt,
+      totalSeconds: saved.totalSeconds,
+      exerciseName: saved.exerciseName ?? null,
+      notificationId: scheduledId,
+    });
+  });
+}
+
+export async function startRestTimer(
+  db: Db,
+  seconds: number,
+  info: { exerciseName?: string; nextUp?: string } = {},
+): Promise<void> {
+  const total = Math.max(1, Math.round(seconds));
+  nextUp = info.nextUp ?? null;
+  setTimerState({
+    endsAt: Date.now() + total * 1000,
+    totalSeconds: total,
+    exerciseName: info.exerciseName ?? null,
+    notificationId: null,
+  });
+  await syncNotification(db);
+}
+
+export async function adjustRestTimer(db: Db, deltaSeconds: number): Promise<void> {
+  const { state } = snapshot;
+  if (!state) return;
+  const now = Date.now();
+  const remaining = state.endsAt - now;
+  if (remaining <= 0) return;
+  // Restar nunca alarga el descanso: si ya quedan menos de 5 s, se queda como está.
+  const floor = Math.min(remaining, MIN_REMAINING_MS);
+  const nextRemaining = Math.max(floor, remaining + deltaSeconds * 1000);
+  const applied = nextRemaining - remaining;
+  setTimerState({
+    ...state,
+    endsAt: now + nextRemaining,
+    totalSeconds: Math.max(
+      Math.ceil(nextRemaining / 1000),
+      Math.round(state.totalSeconds + applied / 1000),
+    ),
+  });
+  await syncNotification(db);
+}
+
+export async function stopRestTimer(db: Db): Promise<void> {
+  nextUp = null;
+  if (snapshot.state !== null) setTimerState(null);
+  await syncNotification(db);
+}

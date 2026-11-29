@@ -8,6 +8,7 @@ import { confirmAsync } from '@/components/ui/dialog';
 import { Screen } from '@/components/ui/screen';
 import { Txt } from '@/components/ui/txt';
 import { spacing } from '@/constants/theme';
+import { listRecordEvents, type RecordEvent, type RecordMetric } from '@/db/records';
 import { deleteDayNote, listDayNotes, listWorkoutDetails } from '@/db/repo';
 import { useQuery, useWrite } from '@/db/hooks';
 import type { DayNote, WorkoutDetail } from '@/db/types';
@@ -54,15 +55,28 @@ function buildSections(workouts: WorkoutDetail[], notes: DayNote[]): Section[] {
   return sections;
 }
 
+/** Récords por sesión y, dentro de cada una, por ejercicio (si hay dos, queda el primero). */
+function groupRecords(events: RecordEvent[]): Map<number, Map<number, RecordMetric>> {
+  const byWorkout = new Map<number, Map<number, RecordMetric>>();
+  for (const event of events) {
+    const byExercise = byWorkout.get(event.workoutId) ?? new Map<number, RecordMetric>();
+    if (!byExercise.has(event.exerciseId)) byExercise.set(event.exerciseId, event.metric);
+    byWorkout.set(event.workoutId, byExercise);
+  }
+  return byWorkout;
+}
+
 export default function HistoryScreen() {
   const router = useRouter();
   const write = useWrite();
   const { data } = useQuery(async (db) => ({
     workouts: await listWorkoutDetails(db, { finishedOnly: true }),
     notes: await listDayNotes(db),
+    records: await listRecordEvents(db),
   }));
 
   const sections = data ? buildSections(data.workouts, data.notes) : [];
+  const recordsByWorkout = groupRecords(data?.records ?? []);
 
   const removeNote = async (note: DayNote) => {
     const ok = await confirmAsync({
@@ -109,6 +123,7 @@ export default function HistoryScreen() {
               {item.type === 'workout' ? (
                 <WorkoutCard
                   workout={item.workout}
+                  records={recordsByWorkout.get(item.workout.id)}
                   onPress={() =>
                     router.push({
                       pathname: '/workout/[id]',

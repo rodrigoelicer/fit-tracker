@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { ConsistencyHeatmap } from '@/components/stats/consistency-heatmap';
 import { MonthCard } from '@/components/stats/month-card';
+import { RecentRecords } from '@/components/stats/recent-records';
 import { Card } from '@/components/ui/card';
 import { Icon } from '@/components/ui/icon';
 import { Screen } from '@/components/ui/screen';
@@ -34,6 +35,7 @@ export default function ProgressScreen() {
     <Screen title="Progreso">
       <MonthCard month={month} onChangeMonth={setMonth} />
       <ConsistencyHeatmap />
+      <RecentRecords />
       <Txt variant="heading">Ejercicios</Txt>
       {data !== undefined && withHistory.length === 0 ? (
         <Txt color="textSecondary">

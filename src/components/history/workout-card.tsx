@@ -1,14 +1,23 @@
 import { StyleSheet, View } from 'react-native';
 
+import { RecordBadge } from '@/components/stats/record-badge';
 import { Card } from '@/components/ui/card';
 import { Txt } from '@/components/ui/txt';
 import { spacing } from '@/constants/theme';
+import type { RecordMetric } from '@/db/records';
 import type { WorkoutDetail } from '@/db/types';
 import { formatDayShort } from '@/domain/dates';
 import { summarizeSets } from '@/domain/format';
 
 /** Tarjeta de una sesión terminada en el historial. Solo cuentan las series hechas. */
-export function WorkoutCard({ workout, onPress }: { workout: WorkoutDetail; onPress: () => void }) {
+export interface WorkoutCardProps {
+  workout: WorkoutDetail;
+  /** Récords conseguidos en esta sesión, por id de ejercicio. */
+  records?: Map<number, RecordMetric>;
+  onPress: () => void;
+}
+
+export function WorkoutCard({ workout, records, onPress }: WorkoutCardProps) {
   return (
     <Card onPress={onPress}>
       <View style={styles.titleRow}>
@@ -23,14 +32,18 @@ export function WorkoutCard({ workout, onPress }: { workout: WorkoutDetail; onPr
         const done = item.sets.filter((set) => set.done);
         if (done.length === 0) return null;
         const summary = summarizeSets(done, item.exercise);
+        const record = records?.get(item.exerciseId);
         return (
           <View key={item.id} style={styles.exercise}>
-            <Txt variant="body" style={styles.name}>
-              {item.label ?? item.exercise.name}
-              {item.label ? (
-                <Txt variant="body" color="textMuted">{`  ${item.exercise.name}`}</Txt>
-              ) : null}
-            </Txt>
+            <View style={styles.nameRow}>
+              <Txt variant="body" style={styles.name}>
+                {item.label ?? item.exercise.name}
+                {item.label ? (
+                  <Txt variant="body" color="textMuted">{`  ${item.exercise.name}`}</Txt>
+                ) : null}
+              </Txt>
+              {record ? <RecordBadge metric={record} compact /> : null}
+            </View>
             {summary ? (
               <Txt variant="label" color="textSecondary" tabular style={styles.summary}>
                 {summary}
@@ -61,6 +74,7 @@ const styles = StyleSheet.create({
     columnGap: spacing.md,
     rowGap: 2,
   },
+  nameRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, flexShrink: 1 },
   name: { flexShrink: 1 },
   summary: { flexShrink: 1, textAlign: 'right' },
 });

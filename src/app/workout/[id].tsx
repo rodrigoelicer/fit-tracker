@@ -1,6 +1,7 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
+import { RecordBadge } from '@/components/stats/record-badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { confirmAsync, notify } from '@/components/ui/dialog';
@@ -8,6 +9,7 @@ import { Screen } from '@/components/ui/screen';
 import { Txt } from '@/components/ui/txt';
 import { spacing } from '@/constants/theme';
 import { useDb, useQuery, useWrite } from '@/db/hooks';
+import { listRecordEvents } from '@/db/records';
 import { deleteWorkout, getWorkoutDetail } from '@/db/repo';
 import { getActiveWorkout, reopenWorkout, startWorkout } from '@/db/session';
 import { formatDayLong, formatDayShort } from '@/domain/dates';
@@ -20,6 +22,10 @@ export default function WorkoutScreen() {
   const db = useDb();
   const write = useWrite();
   const { data: workout, loading } = useQuery((d) => getWorkoutDetail(d, id), [id]);
+  const { data: records } = useQuery(
+    async (d) => (await listRecordEvents(d)).filter((event) => event.workoutId === id),
+    [id],
+  );
 
   if (!workout) {
     return (
@@ -87,14 +93,18 @@ export default function WorkoutScreen() {
 
       {workout.exercises.map((item) => {
         const done = item.sets.filter((set) => set.done);
+        const record = records?.find((event) => event.exerciseId === item.exerciseId);
         return (
           <Card key={item.id}>
-            <Txt variant="bodyStrong">
-              {item.label ?? item.exercise.name}
-              {item.label ? (
-                <Txt variant="body" color="textMuted">{`  ${item.exercise.name}`}</Txt>
-              ) : null}
-            </Txt>
+            <View style={styles.exerciseHeader}>
+              <Txt variant="bodyStrong" style={styles.exerciseName}>
+                {item.label ?? item.exercise.name}
+                {item.label ? (
+                  <Txt variant="body" color="textMuted">{`  ${item.exercise.name}`}</Txt>
+                ) : null}
+              </Txt>
+              {record ? <RecordBadge metric={record.metric} /> : null}
+            </View>
             {done.length === 0 ? (
               <Txt variant="label" color="textMuted">
                 Sin series
@@ -146,6 +156,13 @@ export default function WorkoutScreen() {
 
 const styles = StyleSheet.create({
   heading: { gap: spacing.xs },
+  exerciseHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+  },
+  exerciseName: { flexShrink: 1 },
   setRow: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.md },
   setNumber: { width: 20 },
   setText: { flex: 1 },

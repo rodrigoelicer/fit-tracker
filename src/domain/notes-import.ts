@@ -1,0 +1,199 @@
+/**
+ * Importa a la base de datos lo que leyó `parseNotes`. Primero se arma un plan (solo lectura)
+ * para mostrarlo al usuario y después se aplica en una sola transacción.
+ */
+import type { Db } from '@/db/database';
+import {
+  addDayNote,
+  addSet,
+  addWorkoutExercise,
+  createExercise,
+  createWorkout,
+  findExerciseByName,
+  listDayNotes,
+  listExercises,
+  listWorkoutDates,
+  type NewExercise,
+} from '@/db/repo';
+
+import { CATALOG, defaultRestSeconds, findInCatalog, normalizeName } from './catalog';
+import type { ParseResult, ParseWarning, ParsedDay, ParsedEntry, ParsedNote, ParsedSet } from './notes-parser';
+
+export type ImportStatus = 'new' | 'duplicate';
+export interface PlannedDay {
+  day: ParsedDay;
+  status: ImportStatus;
+}
+export interface PlannedNote {
+  note: ParsedNote;
+  status: ImportStatus;
+}
+export interface ImportPlan {
+  days: PlannedDay[];
+  notes: PlannedNote[];
+  /** Ejercicios que `applyImport` crearía (sin repetir, solo de días nuevos). */
+  newExercises: string[];
+  warnings: ParseWarning[];
+}
+export interface ImportSummary {
+  workouts: number;
+  sets: number;
+  notes: number;
+  exercisesCreated: string[];
+}
+
+interface Resolution {
+  /** Nombre del ejercicio en la base (existente o por crear). */
+  name: string;
+  /** Cómo crearlo si no existe todavía. */
+  spec: NewExercise;
+  label: string | null;
+}
+
+function upperFirst(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+function catalogSpec(name: string): NewExercise {
+  const entry = CATALOG.find((candidate) => candidate.name === name);
+  if (!entry) throw new Error(`Falta ${name} en el catálogo`);
+  return {
+    name: entry.name,
+    kind: entry.kind,
+    category: entry.category,
+    usesWeight: entry.usesWeight,
+    usesBand: entry.usesBand,
+    restSeconds: entry.restSeconds,
+  };
+}
+
+function inferSpec(name: string, sets: ParsedSet[]): NewExercise {
+  const anyWeight = sets.some((s) => s.weightKg !== undefined);
+  const anyReps = sets.some((s) => s.reps !== undefined);
+  const anyDistance = sets.some((s) => s.distanceKm !== undefined);
+  const usesBand = sets.some((s) => s.bandReps !== undefined);
+  const longest = Math.max(0, ...sets.map((s) => s.durationS ?? 0));
+
+  if (anyWeight) {
+    return { name, kind: 'strength', category: 'fuerza', usesWeight: true, usesBand, restSeconds: defaultRestSeconds('strength') };
+  }
+  if (anyReps || (!anyDistance && longest === 0)) {
+    return { name, kind: 'strength', category: 'calistenia', usesWeight: false, usesBand, restSeconds: defaultRestSeconds('strength') };
+  }
+  if (!anyDistance && longest < 600) {
+    return { name, kind: 'timed', category: 'calistenia', usesWeight: false, usesBand: false, restSeconds: defaultRestSeconds('timed') };
+  }
+  return { name, kind: 'cardio', category: 'cardio', usesWeight: false, usesBand: false, restSeconds: defaultRestSeconds('cardio') };
+}
+
+/** `known`: nombre normalizado -> nombre real de los ejercicios que ya existen (o se van a crear). */
+function resolveExercise(entry: ParsedEntry, known: Map<string, string>): Resolution {
+  const catalogEntry = findInCatalog(entry.rawName);
+  if (catalogEntry) {
+    return { name: catalogEntry.name, spec: catalogSpec(catalogEntry.name), label: null };
+  }
+
+  const existing = known.get(normalizeName(entry.rawName));
+  if (existing) {
+    return { name: existing, spec: { name: existing, kind: 'strength', category: 'fuerza' }, label: null };
+  }
+
+  const onlyDistance =
+    entry.sets.length > 0 &&
+    entry.sets.every((s) => s.distanceKm !== undefined && s.reps === undefined && s.weightKg === undefined);
+  if (onlyDistance) {
+    return { name: 'Trote', spec: catalogSpec('Trote'), label: entry.rawName };
+  }
+
+  const name = upperFirst(entry.rawName);
+  return { name, spec: inferSpec(name, entry.sets), label: null };
+}
+
+async function knownExercises(db: Db): Promise<Map<string, string>> {
+  const known = new Map<string, string>();
+  for (const exercise of await listExercises(db)) known.set(normalizeName(exercise.name), exercise.name);
+  return known;
+}
+
+export async function planImport(db: Db, parsed: ParseResult): Promise<ImportPlan> {
+  const dates = new Set(await listWorkoutDates(db));
+  const existingNotes = new Set((await listDayNotes(db)).map((n) => `${n.date}\n${n.text}`));
+  const known = await knownExercises(db);
+
+  const days: PlannedDay[] = parsed.days.map((day) => ({
+    day,
+    status: dates.has(day.date) ? 'duplicate' : 'new',
+  }));
+  const notes: PlannedNote[] = parsed.notes.map((note) => ({
+    note,
+    status: existingNotes.has(`${note.date}\n${note.text}`) ? 'duplicate' : 'new',
+  }));
+
+  const newExercises: string[] = [];
+  for (const { day, status } of days) {
+    if (status !== 'new') continue;
+    for (const entry of day.entries) {
+      const resolution = resolveExercise(entry, known);
+      const key = normalizeName(resolution.name);
+      if (known.has(key)) continue;
+      known.set(key, resolution.name);
+      newExercises.push(resolution.name);
+    }
+  }
+
+  return { days, notes, newExercises, warnings: parsed.warnings };
+}
+
+export async function applyImport(db: Db, plan: ImportPlan): Promise<ImportSummary> {
+  const summary: ImportSummary = { workouts: 0, sets: 0, notes: 0, exercisesCreated: [] };
+
+  await db.withTransactionAsync(async () => {
+    const known = await knownExercises(db);
+    const ids = new Map<string, number>();
+
+    const exerciseId = async (resolution: Resolution): Promise<number> => {
+      const key = normalizeName(resolution.name);
+      const cached = ids.get(key);
+      if (cached !== undefined) return cached;
+      let exercise = await findExerciseByName(db, resolution.name);
+      if (!exercise) {
+        exercise = await createExercise(db, resolution.spec);
+        summary.exercisesCreated.push(exercise.name);
+        known.set(key, exercise.name);
+      }
+      ids.set(key, exercise.id);
+      return exercise.id;
+    };
+
+    for (const { day, status } of plan.days) {
+      if (status !== 'new') continue;
+      const workoutId = await createWorkout(db, {
+        date: day.date,
+        title: day.title,
+        note: day.notes.length > 0 ? day.notes.join('\n') : null,
+        startedAt: null,
+        finishedAt: `${day.date}T12:00:00`,
+        source: 'import',
+      });
+      summary.workouts += 1;
+
+      for (const entry of day.entries) {
+        const resolution = resolveExercise(entry, known);
+        const id = await exerciseId(resolution);
+        const workoutExerciseId = await addWorkoutExercise(db, workoutId, id, resolution.label);
+        for (const set of entry.sets) {
+          await addSet(db, workoutExerciseId, set, { done: true });
+          summary.sets += 1;
+        }
+      }
+    }
+
+    for (const { note, status } of plan.notes) {
+      if (status !== 'new') continue;
+      await addDayNote(db, note.date, note.text);
+      summary.notes += 1;
+    }
+  });
+
+  return summary;
+}

@@ -1,8 +1,20 @@
 import { describe, expect, it } from 'vitest';
 
+import type { ExerciseBests } from '@/db/records';
 import type { Exercise, SetRow, WorkoutDetail, WorkoutExerciseDetail } from '@/db/types';
 
-import { canComplete, nextPlanned, plannedSets, setKey, setsToRetarget } from './session-logic';
+import {
+  canComplete,
+  completesRecord,
+  INITIAL_FOCUS,
+  nextPlanned,
+  plannedSets,
+  recordMarks,
+  resolveFocus,
+  revealOffset,
+  setKey,
+  setsToRetarget,
+} from './session-logic';
 
 let nextId = 1;
 
@@ -140,5 +152,138 @@ describe('canComplete y setKey', () => {
     const set = makeSet({ weightKg: 10, reps: 10 });
     expect(setKey({ ...set, weightKg: 11.5 })).not.toBe(setKey(set));
     expect(setKey({ ...set })).toBe(setKey(set));
+  });
+});
+
+describe('resolveFocus', () => {
+  it('sin pedido, abre la primera serie planificada', () => {
+    const sets = [makeSet({ done: true }), makeSet(), makeSet()];
+    const workout = makeWorkout([makeEntry({}, sets)]);
+    expect(resolveFocus(workout, INITIAL_FOCUS, 0)).toEqual({ set: sets[1], pending: false });
+  });
+
+  it('mientras los datos no traen la serie recién creada, mantiene el editor anterior ocupado', () => {
+    // "+ Serie": la nueva (id 999) todavía no está en lo que se muestra.
+    const sets = [makeSet(), makeSet()];
+    const other = makeEntry({}, [makeSet()]);
+    const workout = makeWorkout([other, makeEntry({}, sets)]);
+    const request = { setId: 999, minVersion: 5, holdId: sets[1].id, returnTo: null };
+    expect(resolveFocus(workout, request, 4)).toEqual({ set: sets[1], pending: true });
+
+    const created = makeSet({ id: 999 });
+    const updated = makeWorkout([other, makeEntry({}, [...sets, created])]);
+    expect(resolveFocus(updated, request, 5)).toEqual({ set: created, pending: false });
+  });
+
+  it('no abre la siguiente con el peso viejo mientras llega el arrastre de peso', () => {
+    const current = makeSet({ weightKg: 10 });
+    const next = makeSet({ weightKg: 10 });
+    const workout = makeWorkout([makeEntry({}, [current, next])]);
+    const request = { setId: next.id, minVersion: 3, holdId: current.id, returnTo: null };
+    // Datos viejos: se sigue viendo el editor de la serie que se confirmó.
+    expect(resolveFocus(workout, request, 2).set?.id).toBe(current.id);
+    expect(resolveFocus(workout, request, 2).pending).toBe(true);
+  });
+
+  it('con los datos al día y la serie ya borrada, pasa a la primera planificada', () => {
+    const sets = [makeSet({ done: true }), makeSet()];
+    const workout = makeWorkout([makeEntry({}, sets)]);
+    const request = { setId: 12345, minVersion: 2, holdId: null, returnTo: null };
+    expect(resolveFocus(workout, request, 2)).toEqual({ set: sets[1], pending: false });
+    expect(resolveFocus(workout, request, 7)).toEqual({ set: sets[1], pending: false });
+  });
+
+  it('una serie hecha reabierta se edita sin dejar de estar hecha', () => {
+    const sets = [makeSet({ done: true }), makeSet()];
+    const workout = makeWorkout([makeEntry({}, sets)]);
+    const request = { setId: sets[0].id, minVersion: -1, holdId: null, returnTo: sets[1].id };
+    expect(resolveFocus(workout, request, 0)).toEqual({ set: sets[0], pending: false });
+  });
+
+  it('sin nada planificado no hay editor', () => {
+    const workout = makeWorkout([makeEntry({}, [makeSet({ done: true })])]);
+    expect(resolveFocus(workout, INITIAL_FOCUS, 0)).toEqual({ set: null, pending: false });
+  });
+});
+
+describe('revealOffset', () => {
+  it('no se mueve si el editor ya se ve entero', () => {
+    expect(revealOffset({ top: 100, bottom: 400 }, 50, 500, 16)).toBeNull();
+  });
+
+  it('baja lo justo para que "Hecho" quede sobre el temporizador', () => {
+    // Ventana de 500 que empieza en 0; el editor termina en 700.
+    expect(revealOffset({ top: 400, bottom: 700 }, 0, 500, 16)).toBe(216);
+  });
+
+  it('sube si el editor quedó arriba de la vista', () => {
+    expect(revealOffset({ top: 100, bottom: 400 }, 300, 500, 16)).toBe(84);
+    expect(revealOffset({ top: 8, bottom: 300 }, 200, 500, 16)).toBe(0);
+  });
+
+  it('si el editor no cabe, prioriza su final', () => {
+    expect(revealOffset({ top: 0, bottom: 700 }, 0, 400, 16)).toBe(316);
+  });
+});
+
+function bests(values: Partial<ExerciseBests>): ExerciseBests {
+  return { weight: null, reps: null, duration: null, distance: null, pace: null, ...values };
+}
+
+describe('recordMarks', () => {
+  it('marca solo la primera serie que alcanza el mejor peso de la sesión', () => {
+    const sets = [
+      makeSet({ weightKg: 52.5, reps: 8, done: true }),
+      makeSet({ weightKg: 52.5, reps: 8, done: true }),
+      makeSet({ weightKg: 55, reps: 5, done: true }),
+      makeSet({ weightKg: 55, reps: 5, done: true }),
+      makeSet({ weightKg: 60 }),
+    ];
+    const entry = makeEntry({}, sets);
+    // La planificada de 60 kg no cuenta; la marca va a la primera de 55.
+    expect([...recordMarks(entry, bests({ weight: 50 }))]).toEqual([[sets[2].id, 'weight']]);
+  });
+
+  it('sin superar el mejor anterior, o sin mejor anterior, no hay marca', () => {
+    const sets = [makeSet({ weightKg: 50, reps: 8, done: true })];
+    expect(recordMarks(makeEntry({}, sets), bests({ weight: 50 })).size).toBe(0);
+    expect(recordMarks(makeEntry({}, sets), bests({})).size).toBe(0);
+    expect(recordMarks(makeEntry({}, sets), null).size).toBe(0);
+  });
+
+  it('en peso corporal cuentan las reps', () => {
+    const sets = [makeSet({ reps: 10, done: true }), makeSet({ reps: 12, done: true })];
+    const entry = makeEntry({ usesWeight: false }, sets);
+    expect([...recordMarks(entry, bests({ reps: 11 }))]).toEqual([[sets[1].id, 'reps']]);
+  });
+
+  it('en cardio la distancia y el ritmo se marcan por separado', () => {
+    const sets = [
+      makeSet({ distanceKm: 10, durationS: 3600, done: true }),
+      makeSet({ distanceKm: 5, durationS: 1500, done: true }),
+    ];
+    const entry = makeEntry({ kind: 'cardio', usesWeight: false }, sets);
+    const marks = recordMarks(entry, bests({ distance: 8, pace: 330 }));
+    expect(marks.get(sets[0].id)).toBe('distance');
+    expect(marks.get(sets[1].id)).toBe('pace');
+  });
+});
+
+describe('completesRecord', () => {
+  it('avisa cuando la serie confirmada pasa a ser el récord de la sesión', () => {
+    const sets = [makeSet({ weightKg: 52.5, reps: 8, done: true }), makeSet({ weightKg: 52.5, reps: 8 })];
+    const entry = makeEntry({}, sets);
+    const previous = bests({ weight: 50 });
+    // Igualar el récord que ya hizo hoy no es un récord nuevo; superarlo sí.
+    expect(completesRecord(entry, sets[1], { weightKg: 52.5, reps: 8 }, previous)).toBe(false);
+    expect(completesRecord(entry, sets[1], { weightKg: 55, reps: 6 }, previous)).toBe(true);
+  });
+
+  it('la primera serie que supera el mejor anterior es récord', () => {
+    const sets = [makeSet({ weightKg: 50, reps: 8 })];
+    const entry = makeEntry({}, sets);
+    expect(completesRecord(entry, sets[0], { weightKg: 52.5, reps: 8 }, bests({ weight: 50 }))).toBe(true);
+    expect(completesRecord(entry, sets[0], { weightKg: 50, reps: 8 }, bests({ weight: 50 }))).toBe(false);
+    expect(completesRecord(entry, sets[0], { weightKg: 60, reps: 8 }, null)).toBe(false);
   });
 });

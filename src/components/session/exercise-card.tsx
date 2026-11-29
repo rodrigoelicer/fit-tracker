@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View, type ViewInstance } from 'react-native';
 
+import { RecordBadge } from '@/components/stats/record-badge';
 import { Button, IconButton } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { confirmAsync, notify } from '@/components/ui/dialog';
@@ -8,27 +9,32 @@ import { Icon } from '@/components/ui/icon';
 import { Txt } from '@/components/ui/txt';
 import { radius, spacing, touchTarget, useTheme } from '@/constants/theme';
 import { useWrite } from '@/db/hooks';
-import { deleteSet, removeWorkoutExercise, updateExercise } from '@/db/repo';
-import { addPlannedSet } from '@/db/session';
+import type { ExerciseBests } from '@/db/records';
+import { adjustExerciseRest, removeWorkoutExercise, REST_SECONDS_MAX } from '@/db/repo';
 import type { SetRow, SetValues, WorkoutExerciseDetail } from '@/db/types';
 import { formatClock, formatSet } from '@/domain/format';
 
-import { setKey } from './session-logic';
+import { recordMarks, setKey } from './session-logic';
 import { SetEditor } from './set-editor';
 
 const REST_STEP = 30;
-const REST_MAX = 600;
 
 export interface ExerciseCardProps {
   entry: WorkoutExerciseDetail;
   /** Resumen de la última vez, en la notación del usuario. */
   lastTime: string | null;
-  /** La única serie con editor abierto en toda la pantalla. */
+  /** Mejores valores del ejercicio antes de esta sesión, para marcar récords. */
+  bests: ExerciseBests | null;
+  /** La única serie con editor abierto en toda la pantalla (planificada, o hecha si se reabrió). */
   focusedSetId: number | null;
   busy: boolean;
-  onFocusSet: (setId: number) => void;
-  onCompleteSet: (entry: WorkoutExerciseDetail, set: SetRow, values: SetValues) => void;
-  onReopenSet: (set: SetRow) => void;
+  /** Toque en una fila: una planificada pasa a ser la actual; una hecha se abre para corregirla. */
+  onSelectSet: (set: SetRow) => void;
+  onConfirmSet: (entry: WorkoutExerciseDetail, set: SetRow, values: SetValues) => void;
+  onCancelEdit: () => void;
+  onAddSet: (entry: WorkoutExerciseDetail) => void;
+  onRemoveSet: (set: SetRow) => void;
+  onEditorLayout: (setId: number, view: ViewInstance) => void;
 }
 
 function errorMessage(error: unknown): string {
@@ -38,22 +44,26 @@ function errorMessage(error: unknown): string {
 export function ExerciseCard({
   entry,
   lastTime,
+  bests,
   focusedSetId,
   busy,
-  onFocusSet,
-  onCompleteSet,
-  onReopenSet,
+  onSelectSet,
+  onConfirmSet,
+  onCancelEdit,
+  onAddSet,
+  onRemoveSet,
+  onEditorLayout,
 }: ExerciseCardProps) {
   const { colors } = useTheme();
   const write = useWrite();
   const [menuOpen, setMenuOpen] = useState(false);
   const { exercise } = entry;
+  const records = recordMarks(entry, bests);
 
+  // Se suma en la base, no sobre el valor que se ve: varios toques seguidos no se pisan.
   const changeRest = async (delta: number) => {
-    const next = Math.min(REST_MAX, Math.max(0, exercise.restSeconds + delta));
-    if (next === exercise.restSeconds) return;
     try {
-      await write((db) => updateExercise(db, exercise.id, { restSeconds: next }));
+      await write((db) => adjustExerciseRest(db, exercise.id, delta));
     } catch (error) {
       notify('No se pudo cambiar el descanso', errorMessage(error));
     }
@@ -71,23 +81,6 @@ export function ExerciseCard({
       await write((db) => removeWorkoutExercise(db, entry.id));
     } catch (error) {
       notify('No se pudo quitar el ejercicio', errorMessage(error));
-    }
-  };
-
-  const addSet = async () => {
-    try {
-      const id = await write((db) => addPlannedSet(db, entry.id));
-      onFocusSet(id);
-    } catch (error) {
-      notify('No se pudo agregar la serie', errorMessage(error));
-    }
-  };
-
-  const removeSet = async (set: SetRow) => {
-    try {
-      await write((db) => deleteSet(db, set.id));
-    } catch (error) {
-      notify('No se pudo quitar la serie', errorMessage(error));
     }
   };
 
@@ -145,7 +138,7 @@ export function ExerciseCard({
           icon="add"
           label="Más descanso"
           filled
-          disabled={exercise.restSeconds >= REST_MAX}
+          disabled={exercise.restSeconds >= REST_SECONDS_MAX}
           onPress={() => void changeRest(REST_STEP)}
         />
       </View>
@@ -153,25 +146,6 @@ export function ExerciseCard({
       <View style={styles.sets}>
         {entry.sets.map((set, index) => {
           const number = index + 1;
-          if (set.done) {
-            const text = formatSet(set, exercise) || '–';
-            return (
-              <Pressable
-                key={set.id}
-                accessibilityRole="button"
-                accessibilityLabel={`Serie ${number} hecha: ${text}. Toca para corregirla.`}
-                onPress={() => onReopenSet(set)}
-                style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
-                <Txt variant="label" color="textSecondary" tabular style={styles.index}>
-                  {number}
-                </Txt>
-                <Txt variant="bodyStrong" style={styles.flex}>
-                  {text}
-                </Txt>
-                <Icon name="check" size={22} color="positive" />
-              </Pressable>
-            );
-          }
           if (set.id === focusedSetId) {
             return (
               <SetEditor
@@ -180,9 +154,32 @@ export function ExerciseCard({
                 set={set}
                 number={number}
                 busy={busy}
-                onDone={(values) => onCompleteSet(entry, set, values)}
-                onDelete={() => void removeSet(set)}
+                onDone={(values) => onConfirmSet(entry, set, values)}
+                onDelete={() => onRemoveSet(set)}
+                onCancel={onCancelEdit}
+                onLayoutReady={(view) => onEditorLayout(set.id, view)}
               />
+            );
+          }
+          if (set.done) {
+            const text = formatSet(set, exercise) || '–';
+            const record = records.get(set.id);
+            return (
+              <Pressable
+                key={set.id}
+                accessibilityRole="button"
+                accessibilityLabel={`Serie ${number} hecha: ${text}${record ? ', récord' : ''}. Toca para corregirla.`}
+                onPress={() => onSelectSet(set)}
+                style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
+                <Txt variant="label" color="textSecondary" tabular style={styles.index}>
+                  {number}
+                </Txt>
+                <Txt variant="bodyStrong" style={styles.flex}>
+                  {text}
+                </Txt>
+                {record ? <RecordBadge metric={record} compact /> : null}
+                <Icon name="check" size={22} color="positive" />
+              </Pressable>
             );
           }
           const planned = formatSet(set, exercise) || '–';
@@ -191,7 +188,7 @@ export function ExerciseCard({
               key={set.id}
               accessibilityRole="button"
               accessibilityLabel={`Serie ${number} planificada: ${planned}. Toca para hacerla ahora.`}
-              onPress={() => onFocusSet(set.id)}
+              onPress={() => onSelectSet(set)}
               style={({ pressed }) => [
                 styles.row,
                 styles.plannedRow,
@@ -213,7 +210,7 @@ export function ExerciseCard({
         title="Serie"
         icon="add"
         variant="ghost"
-        onPress={() => void addSet()}
+        onPress={() => onAddSet(entry)}
         style={styles.addSet}
       />
     </Card>

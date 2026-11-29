@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Keyboard, StyleSheet, View } from 'react-native';
+import { Keyboard, StyleSheet, View, type ViewInstance } from 'react-native';
 
 import { Button } from '@/components/ui/button';
 import { notify } from '@/components/ui/dialog';
@@ -18,20 +18,36 @@ const MISSING_VALUE: Record<ExerciseKind, string> = {
 
 export interface SetEditorProps {
   exercise: Exercise;
+  /** Una serie planificada, o una hecha que se reabrió para corregirla (`set.done`). */
   set: SetRow;
   /** Número de la serie que se muestra (desde 1). */
   number: number;
   busy: boolean;
   onDone: (values: SetValues) => void;
   onDelete: () => void;
+  /** Cierra sin guardar. Solo al corregir una serie hecha. */
+  onCancel: () => void;
+  /** Avisa cuando el editor ya tiene tamaño y posición en pantalla. */
+  onLayoutReady?: (view: ViewInstance) => void;
 }
 
 /**
- * Editor de la serie actual. Guarda un borrador local con los valores planificados; nada se escribe
- * hasta tocar "Hecho". El padre le pone una `key` que cambia con los valores planificados.
+ * Editor de la serie actual. Guarda un borrador local con los valores de la serie; nada se escribe
+ * hasta tocar "Hecho" (o "Guardar" al corregir). El padre le pone una `key` que cambia con los valores.
  */
-export function SetEditor({ exercise, set, number, busy, onDone, onDelete }: SetEditorProps) {
+export function SetEditor({
+  exercise,
+  set,
+  number,
+  busy,
+  onDone,
+  onDelete,
+  onCancel,
+  onLayoutReady,
+}: SetEditorProps) {
   const { colors } = useTheme();
+  const view = useRef<ViewInstance>(null);
+  const correcting = set.done;
   const [draft, setDraft] = useState<SetValues>(() => ({
     weightKg: set.weightKg,
     reps: set.reps,
@@ -40,7 +56,7 @@ export function SetEditor({ exercise, set, number, busy, onDone, onDelete }: Set
     distanceKm: set.distanceKm,
   }));
 
-  // Copia del borrador para leerlo después de que el teclado se cierre (fuera del render).
+  // Copia del borrador para leerla en los toques sin esperar al siguiente render.
   const latest = useRef(draft);
 
   const update = (patch: SetValues) => {
@@ -49,33 +65,16 @@ export function SetEditor({ exercise, set, number, busy, onDone, onDelete }: Set
     setDraft(next);
   };
 
-  // El Stepper guarda lo escrito a mano solo al perder el foco, y tocar "Hecho" no cierra el
-  // teclado. Si está abierto, primero se cierra (eso guarda el número) y después se confirma.
-  const confirm = () => {
+  // El Stepper informa cada tecla al instante: lo escrito ya está en el borrador aunque el teclado
+  // siga abierto, así que se confirma de una.
+  const pressDone = () => {
     const values = latest.current;
     if (!canComplete(exercise.kind, values)) {
       notify('Falta anotar la serie', MISSING_VALUE[exercise.kind]);
       return;
     }
-    onDone(values);
-  };
-
-  const pressDone = () => {
-    if (!Keyboard.isVisible()) {
-      confirm();
-      return;
-    }
-    let sent = false;
-    const send = () => {
-      if (sent) return;
-      sent = true;
-      subscription.remove();
-      clearTimeout(fallback);
-      confirm();
-    };
-    const subscription = Keyboard.addListener('keyboardDidHide', send);
-    const fallback = setTimeout(send, 500);
     Keyboard.dismiss();
+    onDone(values);
   };
 
   const duration = draft.durationS ?? null;
@@ -91,10 +90,15 @@ export function SetEditor({ exercise, set, number, busy, onDone, onDelete }: Set
   };
 
   return (
-    <View style={[styles.editor, { borderColor: colors.accent, backgroundColor: colors.surface }]}>
+    <View
+      ref={view}
+      onLayout={() => {
+        if (view.current) onLayoutReady?.(view.current);
+      }}
+      style={[styles.editor, { borderColor: colors.accent, backgroundColor: colors.surface }]}>
       <View style={styles.header}>
         <Txt variant="label" color="accent">
-          Serie {number}
+          {correcting ? `Corregir serie ${number}` : `Serie ${number}`}
         </Txt>
         <Button title="Quitar serie" variant="danger" icon="delete" onPress={onDelete} />
       </View>
@@ -107,6 +111,8 @@ export function SetEditor({ exercise, set, number, busy, onDone, onDelete }: Set
                 label="Peso"
                 value={draft.weightKg ?? null}
                 onChange={(value) => update({ weightKg: value })}
+                // Vacío = peso corporal.
+                onClear={() => update({ weightKg: null })}
                 step={0.5}
                 max={500}
                 unit="kg"
@@ -131,6 +137,7 @@ export function SetEditor({ exercise, set, number, busy, onDone, onDelete }: Set
                 label="Repeticiones con banda"
                 value={draft.bandReps ?? null}
                 onChange={(value) => update({ bandReps: Math.round(value) })}
+                onClear={() => update({ bandReps: null })}
                 step={1}
                 max={1000}
                 unit="con banda"
@@ -162,6 +169,7 @@ export function SetEditor({ exercise, set, number, busy, onDone, onDelete }: Set
               label="Distancia"
               value={draft.distanceKm ?? null}
               onChange={(value) => update({ distanceKm: value })}
+              onClear={() => update({ distanceKm: null })}
               step={0.1}
               max={500}
               unit="km"
@@ -193,13 +201,28 @@ export function SetEditor({ exercise, set, number, busy, onDone, onDelete }: Set
         </>
       ) : null}
 
-      <Button
-        title="Hecho"
-        icon="check"
-        size="lg"
-        loading={busy}
-        onPress={pressDone}
-      />
+      {correcting ? (
+        <View style={styles.actions}>
+          <Button
+            title="Cancelar"
+            variant="secondary"
+            size="lg"
+            disabled={busy}
+            onPress={onCancel}
+            style={styles.action}
+          />
+          <Button
+            title="Guardar"
+            icon="check"
+            size="lg"
+            loading={busy}
+            onPress={pressDone}
+            style={styles.action}
+          />
+        </View>
+      ) : (
+        <Button title="Hecho" icon="check" size="lg" loading={busy} onPress={pressDone} />
+      )}
     </View>
   );
 }
@@ -217,4 +240,9 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   field: { alignItems: 'center' },
+  actions: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+  },
+  action: { flex: 1 },
 });

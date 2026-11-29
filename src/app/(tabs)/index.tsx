@@ -1,5 +1,5 @@
-import { useRouter } from 'expo-router';
-import { useRef } from 'react';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useRef } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { plural } from '@/components/session/session-logic';
@@ -37,22 +37,35 @@ export default function TrainScreen() {
   const router = useRouter();
   const write = useWrite();
   const { data } = useQuery(loadHome);
-  // Evita abrir dos sesiones con un doble toque.
-  const starting = useRef(false);
+  // `router.push` siempre apila otra pantalla: un doble toque abriría dos sesiones (o intentaría
+  // empezar dos). Se bloquea al navegar y se libera cuando la pestaña vuelve a tener foco.
+  const navigating = useRef(false);
+
+  useFocusEffect(
+    useCallback(() => {
+      navigating.current = false;
+    }, []),
+  );
+
+  const go = (href: Parameters<typeof router.push>[0]) => {
+    if (navigating.current) return;
+    navigating.current = true;
+    router.push(href);
+  };
 
   const start = async (fromWorkoutId?: number) => {
-    if (starting.current) return;
-    starting.current = true;
+    if (navigating.current) return;
+    navigating.current = true;
     try {
       await write((db) =>
         startWorkout(db, fromWorkoutId === undefined ? {} : { fromWorkoutId }),
       );
-      router.push('/session');
     } catch (error) {
+      navigating.current = false;
       notify('No se pudo empezar la sesión', error instanceof Error ? error.message : String(error));
-    } finally {
-      starting.current = false;
+      return;
     }
+    router.push('/session');
   };
 
   const active = data?.active ?? null;
@@ -62,14 +75,10 @@ export default function TrainScreen() {
     <Screen
       title="Entrenar"
       titleRight={
-        <IconButton icon="settings" label="Ajustes" onPress={() => router.push('/settings')} />
+        <IconButton icon="settings" label="Ajustes" onPress={() => go('/settings')} />
       }>
       {active && data ? (
-        <ActiveSessionCard
-          workout={active}
-          today={data.today}
-          onContinue={() => router.push('/session')}
-        />
+        <ActiveSessionCard workout={active} today={data.today} onContinue={() => go('/session')} />
       ) : null}
 
       <MonthCard />
@@ -95,7 +104,7 @@ export default function TrainScreen() {
               <Button
                 title="Importar desde mis notas"
                 icon="content_paste"
-                onPress={() => router.push('/settings/import-notes')}
+                onPress={() => go('/settings/import-notes')}
               />
             </Card>
           )}

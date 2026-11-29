@@ -9,8 +9,8 @@
  */
 import * as Haptics from 'expo-haptics';
 import * as Notifications from 'expo-notifications';
-import { useSyncExternalStore } from 'react';
-import { Platform } from 'react-native';
+import { useEffect, useSyncExternalStore } from 'react';
+import { AppState, Linking, Platform } from 'react-native';
 
 import type { Db } from '@/db/database';
 import { getSetting, setSetting } from '@/db/repo';
@@ -30,6 +30,14 @@ interface Snapshot {
 
 interface PersistedTimer extends RestTimerState {
   nextUp: string | null;
+}
+
+/** Permiso de notificaciones, que es lo que permite avisar con el teléfono bloqueado. */
+export interface NotificationAccess {
+  /** null mientras no se sabe. En web siempre true: ahí no hay avisos que perder. */
+  granted: boolean | null;
+  /** Si el sistema todavía deja mostrar el diálogo del permiso. */
+  canAskAgain: boolean;
 }
 
 // Los enums existen en el paquete, pero el plugin de imports de ESLint no los ve a través de su `export *`.
@@ -56,6 +64,8 @@ let notificationsReady: Promise<void> | null = null;
 /** Cola para que programar, cancelar y guardar nunca se crucen entre sí. */
 let queue: Promise<void> = Promise.resolve();
 const listeners = new Set<() => void>();
+let access: NotificationAccess = { granted: isNative ? null : true, canAskAgain: false };
+const accessListeners = new Set<() => void>();
 
 // ---------------------------------------------------------------------------
 // Store
@@ -107,6 +117,32 @@ function tick(): void {
   emit();
 }
 
+function subscribeAccess(listener: () => void): () => void {
+  accessListeners.add(listener);
+  return () => {
+    accessListeners.delete(listener);
+  };
+}
+
+function getAccess(): NotificationAccess {
+  return access;
+}
+
+function setAccess(status: { granted: boolean; canAskAgain: boolean }): void {
+  if (status.granted === access.granted && status.canAskAgain === access.canAskAgain) return;
+  access = { granted: status.granted, canAskAgain: status.canAskAgain };
+  for (const listener of accessListeners) listener();
+}
+
+async function refreshAccess(): Promise<void> {
+  if (!isNative) return;
+  try {
+    setAccess(await Notifications.getPermissionsAsync());
+  } catch {
+    // Se queda con lo último que se supo.
+  }
+}
+
 function enqueue(task: () => Promise<void>): Promise<void> {
   const run = queue.then(task);
   queue = run.catch(() => {});
@@ -149,7 +185,11 @@ function setupNotifications(): Promise<void> {
         });
       }
       const current = await Notifications.getPermissionsAsync();
-      if (!current.granted && current.canAskAgain) await Notifications.requestPermissionsAsync();
+      setAccess(
+        !current.granted && current.canAskAgain
+          ? await Notifications.requestPermissionsAsync()
+          : current,
+      );
     } catch (error) {
       console.warn('No se pudieron preparar las notificaciones de descanso', error);
     }
@@ -254,6 +294,42 @@ export function useRestTimer(): {
 /** true mientras hay un temporizador corriendo o recién terminado. No se vuelve a renderizar en cada tick. */
 export function useHasRestTimer(): boolean {
   return useSyncExternalStore(subscribe, hasTimer, hasTimer);
+}
+
+/**
+ * Estado del permiso de notificaciones. Se vuelve a consultar al montar y cada vez que la app vuelve
+ * al frente (por ejemplo, después de cambiarlo en los ajustes del sistema).
+ */
+export function useNotificationAccess(): NotificationAccess {
+  const value = useSyncExternalStore(subscribeAccess, getAccess, getAccess);
+  useEffect(() => {
+    if (!isNative) return;
+    void refreshAccess();
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') void refreshAccess();
+    });
+    return () => subscription.remove();
+  }, []);
+  return value;
+}
+
+/** Vuelve a pedir el permiso si el sistema todavía lo deja; si no, abre los ajustes de la app. */
+export async function enableNotifications(): Promise<void> {
+  if (!isNative) return;
+  try {
+    // En Android 13+ el diálogo solo aparece si ya existe el canal.
+    await setupNotifications();
+    const current = await Notifications.getPermissionsAsync();
+    setAccess(current);
+    if (current.granted) return;
+    if (current.canAskAgain) {
+      setAccess(await Notifications.requestPermissionsAsync());
+      return;
+    }
+    await Linking.openSettings();
+  } catch (error) {
+    console.warn('No se pudo activar las notificaciones de descanso', error);
+  }
 }
 
 export async function initRestTimer(db: Db): Promise<void> {

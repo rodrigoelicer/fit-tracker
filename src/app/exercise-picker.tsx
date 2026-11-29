@@ -52,7 +52,8 @@ export default function ExercisePickerScreen() {
 
   const [query, setQuery] = useState('');
   const [choosingType, setChoosingType] = useState(false);
-  // Evita agregar dos veces con un doble toque.
+  // Evita agregar dos veces con un doble toque. Queda puesto mientras la pantalla se cierra: un toque
+  // durante la animación agregaría el ejercicio otra vez, con sus series planificadas.
   const saving = useRef(false);
 
   const wanted = normalizeName(query);
@@ -69,12 +70,12 @@ export default function ExercisePickerScreen() {
     saving.current = true;
     try {
       await write(action);
-      router.back();
     } catch (error) {
-      notify(failure, error instanceof Error ? error.message : String(error));
-    } finally {
       saving.current = false;
+      notify(failure, error instanceof Error ? error.message : String(error));
+      return;
     }
+    router.back();
   };
 
   const add = (exerciseId: number) =>

@@ -5,18 +5,19 @@ import { Pressable, StyleSheet, Switch, View } from 'react-native';
 import { BarChart } from '@/components/charts/bar-chart';
 import { LineChart } from '@/components/charts/line-chart';
 import { buildMetrics, describeSession, repSegments } from '@/components/stats/exercise-metrics';
+import { IconButton } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Icon } from '@/components/ui/icon';
 import { Screen } from '@/components/ui/screen';
-import { Stepper } from '@/components/ui/stepper';
 import { Txt } from '@/components/ui/txt';
 import { radius, spacing, touchTarget, useTheme } from '@/constants/theme';
 import { useQuery, useWrite } from '@/db/hooks';
-import { getExercise, updateExercise } from '@/db/repo';
+import { adjustExerciseRest, getExercise, REST_SECONDS_MAX, updateExercise } from '@/db/repo';
 import { getExerciseSeries, type ExerciseSessionPoint } from '@/db/stats';
 import type { Exercise } from '@/db/types';
 import { formatDayShort } from '@/domain/dates';
 import {
+  formatClock,
   formatDistance,
   formatDuration,
   formatNumber,
@@ -228,15 +229,25 @@ export default function ExerciseScreen() {
         <Txt variant="heading">Ajustes del ejercicio</Txt>
         <View style={styles.settingRow}>
           <Txt>Descanso</Txt>
-          <Stepper
-            label="Descanso"
-            value={exercise.restSeconds}
-            step={30}
-            min={0}
-            max={600}
-            unit="s"
-            onChange={(restSeconds) => write((db) => updateExercise(db, exercise.id, { restSeconds }))}
-          />
+          <View style={styles.restControl}>
+            <IconButton
+              icon="remove"
+              label="Menos descanso"
+              filled
+              disabled={exercise.restSeconds <= 0}
+              onPress={() => void write((db) => adjustExerciseRest(db, exercise.id, -30))}
+            />
+            <Txt variant="heading" tabular center style={styles.restValue}>
+              {exercise.restSeconds > 0 ? formatClock(exercise.restSeconds) : 'Sin descanso'}
+            </Txt>
+            <IconButton
+              icon="add"
+              label="Más descanso"
+              filled
+              disabled={exercise.restSeconds >= REST_SECONDS_MAX}
+              onPress={() => void write((db) => adjustExerciseRest(db, exercise.id, 30))}
+            />
+          </View>
         </View>
         {isStrength ? (
           <>
@@ -318,6 +329,8 @@ const styles = StyleSheet.create({
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   swatch: { width: 12, height: 12, borderRadius: 3, borderWidth: 1.5 },
   detail: { gap: 2, minHeight: 40 },
+  restControl: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  restValue: { minWidth: 96 },
   settingRow: {
     minHeight: touchTarget,
     flexDirection: 'row',

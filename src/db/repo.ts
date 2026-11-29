@@ -127,6 +127,19 @@ export async function updateExercise(
   await db.runAsync(`UPDATE exercises SET ${update.clause} WHERE id = ?`, [...update.params, id]);
 }
 
+export const REST_SECONDS_MAX = 600;
+
+/**
+ * Suma (o resta) segundos al descanso del ejercicio, entre 0 y 10 minutos. Se hace en una sola
+ * sentencia para que varios toques seguidos no se pisen entre sí con un valor viejo.
+ */
+export async function adjustExerciseRest(db: Db, id: number, deltaSeconds: number): Promise<void> {
+  await db.runAsync(
+    'UPDATE exercises SET rest_seconds = MIN(?, MAX(0, rest_seconds + ?)) WHERE id = ?',
+    [REST_SECONDS_MAX, deltaSeconds, id],
+  );
+}
+
 // ---------------------------------------------------------------------------
 // Sesiones (workouts)
 

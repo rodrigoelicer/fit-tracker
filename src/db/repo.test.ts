@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   addDayNote,
   addSet,
+  adjustExerciseRest,
   addWorkoutExercise,
   createExercise,
   createWorkout,
@@ -117,5 +118,24 @@ describe('repo', () => {
     expect(await getSetting(db, 'k')).toBe('b');
     await setSetting(db, 'k', null);
     expect(await getSetting(db, 'k')).toBeNull();
+  });
+
+  it('ajusta el descanso de forma acumulativa y dentro de sus límites', async () => {
+    const db = await createMigratedTestDb();
+    const biceps = (await findExerciseByName(db, 'Biceps'))!;
+    expect(biceps.restSeconds).toBe(150);
+
+    // Tres toques seguidos, sin releer entre medio: cada uno suma sobre el valor guardado.
+    await Promise.all([
+      adjustExerciseRest(db, biceps.id, 30),
+      adjustExerciseRest(db, biceps.id, 30),
+      adjustExerciseRest(db, biceps.id, 30),
+    ]);
+    expect((await findExerciseByName(db, 'Biceps'))!.restSeconds).toBe(240);
+
+    await adjustExerciseRest(db, biceps.id, 9999);
+    expect((await findExerciseByName(db, 'Biceps'))!.restSeconds).toBe(600);
+    await adjustExerciseRest(db, biceps.id, -9999);
+    expect((await findExerciseByName(db, 'Biceps'))!.restSeconds).toBe(0);
   });
 });

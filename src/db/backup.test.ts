@@ -1,0 +1,104 @@
+import { describe, expect, it } from 'vitest';
+
+import { exportBackup, parseBackup, restoreBackup } from './backup';
+import {
+  addDayNote,
+  addSet,
+  addWorkoutExercise,
+  createWorkout,
+  findExerciseByName,
+  listDayNotes,
+  listExercises,
+  listWorkoutDetails,
+  setSetting,
+} from './repo';
+import { createMigratedTestDb } from './testing';
+import type { Db } from './database';
+
+async function seed(db: Db, date: string) {
+  const pullUps = (await findExerciseByName(db, 'Pull ups'))!;
+  const workoutId = await createWorkout(db, {
+    date,
+    title: 'Casa',
+    note: 'Buena sesión',
+    startedAt: null,
+    finishedAt: `${date}T12:00:00`,
+    source: 'import',
+  });
+  const weId = await addWorkoutExercise(db, workoutId, pullUps.id, 'Mis dominadas');
+  await addSet(db, weId, { reps: 10 }, { done: true });
+  await addSet(db, weId, { reps: 9, bandReps: 1 }, { done: true });
+  await addDayNote(db, date, 'Sore knee');
+  await setSetting(db, 'theme', 'dark');
+  await setSetting(db, 'rest_timer', '{"endsAt":1}');
+}
+
+async function snapshot(db: Db) {
+  return {
+    workouts: await listWorkoutDetails(db),
+    exercises: await listExercises(db),
+    notes: await listDayNotes(db),
+  };
+}
+
+describe('respaldo', () => {
+  it('exporta y restaura en otra base dejando todo idéntico', async () => {
+    const source = await createMigratedTestDb();
+    await seed(source, '2026-11-20');
+    const backup = await exportBackup(source, new Date('2026-11-29T10:00:00Z'));
+    expect(backup.exportedAt).toBe('2026-11-29T10:00:00.000Z');
+    expect(backup.settings).toEqual([{ key: 'theme', value: 'dark' }]);
+
+    const target = await createMigratedTestDb();
+    const result = await restoreBackup(target, parseBackup(JSON.stringify(backup)));
+    expect(result).toEqual({ workouts: 1, sets: 2, exercises: backup.exercises.length });
+    expect(await snapshot(target)).toEqual(await snapshot(source));
+  });
+
+  it('reemplaza lo que ya había en la base', async () => {
+    const source = await createMigratedTestDb();
+    await seed(source, '2026-11-20');
+    const backup = await exportBackup(source);
+
+    const target = await createMigratedTestDb();
+    await seed(target, '2026-01-05');
+    await seed(target, '2026-01-06');
+    await restoreBackup(target, backup);
+
+    const workouts = await listWorkoutDetails(target);
+    expect(workouts.map((w) => w.date)).toEqual(['2026-11-20']);
+    expect(await listDayNotes(target)).toHaveLength(1);
+  });
+
+  it('rechaza archivos inválidos y no toca la base', async () => {
+    const db = await createMigratedTestDb();
+    await seed(db, '2026-11-20');
+    const before = await snapshot(db);
+    expect(() => parseBackup('no es json')).toThrow(/JSON/);
+    expect(() => parseBackup('[]')).toThrow(/respaldo válido/);
+    expect(() => parseBackup(JSON.stringify({ app: 'otra' }))).toThrow(/respaldo válido/);
+    const valid = await exportBackup(db);
+    expect(() => parseBackup(JSON.stringify({ ...valid, version: 2 }))).toThrow(/versión/);
+    expect(() => parseBackup(JSON.stringify({ ...valid, sets: 'x' }))).toThrow(/respaldo válido/);
+    expect(await snapshot(db)).toEqual(before);
+  });
+
+  it('si falla una inserción deshace todo', async () => {
+    const db = await createMigratedTestDb();
+    await seed(db, '2026-11-20');
+    const before = await snapshot(db);
+    const backup = await exportBackup(db);
+    // Un ejercicio sin nombre viola NOT NULL a mitad de la restauración.
+    backup.exercises[backup.exercises.length - 1] = { id: 9999, kind: 'strength' };
+    await expect(restoreBackup(db, backup)).rejects.toThrow();
+    expect(await snapshot(db)).toEqual(before);
+  });
+
+  it('ignora claves desconocidas del archivo', async () => {
+    const db = await createMigratedTestDb();
+    const backup = await exportBackup(db);
+    backup.dayNotes = [{ id: 1, date: '2026-11-01', text: 'x', evil: "1); DROP TABLE sets; --" }];
+    await restoreBackup(db, backup);
+    expect(await listDayNotes(db)).toEqual([{ id: 1, date: '2026-11-01', text: 'x' }]);
+  });
+});

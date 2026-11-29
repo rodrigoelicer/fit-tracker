@@ -1,0 +1,205 @@
+import { describe, expect, it } from 'vitest';
+
+import type { Db } from './database';
+import { addSet, addWorkoutExercise, createWorkout, findExerciseByName } from './repo';
+import { startWorkout } from './session';
+import {
+  comparisonRanges,
+  getExerciseSeries,
+  getMonthComparison,
+  listExerciseSummaries,
+} from './stats';
+import { createMigratedTestDb } from './testing';
+
+async function log(
+  db: Db,
+  date: string,
+  entries: Record<string, object[]>,
+  options: { finished?: boolean; label?: string } = {},
+): Promise<number> {
+  const id = await createWorkout(db, {
+    date,
+    finishedAt: options.finished === false ? null : `${date}T12:00:00Z`,
+  });
+  for (const [name, sets] of Object.entries(entries)) {
+    const exercise = (await findExerciseByName(db, name))!;
+    const we = await addWorkoutExercise(db, id, exercise.id, options.label ?? null);
+    for (const values of sets) await addSet(db, we, values);
+  }
+  return id;
+}
+
+describe('comparisonRanges', () => {
+  it('a mitad de mes compara hasta el mismo día', () => {
+    expect(comparisonRanges('2026-11-10', '2026-11-29')).toEqual({
+      current: { from: '2026-11-01', to: '2026-11-29' },
+      previous: { from: '2026-10-01', to: '2026-10-29' },
+      partial: true,
+    });
+  });
+
+  it('recorta el día al largo del mes anterior', () => {
+    const r = comparisonRanges('2026-03-31', '2026-03-31');
+    expect(r.previous).toEqual({ from: '2026-02-01', to: '2026-02-28' });
+    expect(r.partial).toBe(true);
+  });
+
+  it('un mes pasado se compara completo', () => {
+    expect(comparisonRanges('2026-10-15', '2026-11-29')).toEqual({
+      current: { from: '2026-10-01', to: '2026-10-31' },
+      previous: { from: '2026-09-01', to: '2026-09-30' },
+      partial: false,
+    });
+    expect(comparisonRanges('2026-01-05', '2026-11-29').previous).toEqual({
+      from: '2025-12-01',
+      to: '2025-12-31',
+    });
+  });
+});
+
+describe('getMonthComparison', () => {
+  it('solo muestra días cuando no hay datos', async () => {
+    const db = await createMigratedTestDb();
+    const result = await getMonthComparison(db, '2026-11-01', '2026-11-29');
+    expect(result.month).toBe('2026-11');
+    expect(result.lines).toEqual([
+      { key: 'days', label: 'Días entrenados', unit: 'días', current: 0, previous: 0 },
+    ]);
+  });
+
+  it('cuenta días y volumen, e ignora series planificadas y fechas fuera de rango', async () => {
+    const db = await createMigratedTestDb();
+    await log(db, '2026-11-03', { Biceps: [{ weightKg: 10, reps: 10 }, { weightKg: 10.7, reps: 10 }] });
+    await log(db, '2026-11-03', { 'Hammer curls': [{ weightKg: 5, reps: 10 }] }); // mismo día
+    await log(db, '2026-11-20', { Biceps: [{ weightKg: 12, reps: 5 }] });
+    await log(db, '2026-10-05', { Biceps: [{ weightKg: 10, reps: 10 }] });
+    await log(db, '2026-10-30', { Biceps: [{ weightKg: 10, reps: 10 }] }); // fuera del rango parcial
+    // Sesión terminada solo con series planificadas: cuenta como día (terminada) pero sin volumen.
+    const planned = await createWorkout(db, { date: '2026-11-25', finishedAt: 'x' });
+    const we = await addWorkoutExercise(db, planned, (await findExerciseByName(db, 'Biceps'))!.id);
+    await addSet(db, we, { weightKg: 100, reps: 100 }, { done: false });
+
+    const result = await getMonthComparison(db, '2026-11-29', '2026-11-29');
+    expect(result.lines[0]).toMatchObject({ key: 'days', current: 3, previous: 1 });
+    expect(result.lines[1]).toEqual({
+      key: 'volume', label: 'Volumen con peso', unit: 'kg',
+      current: 100 + 107 + 50 + 60, previous: 100,
+    });
+    expect(result.lines).toHaveLength(2);
+  });
+
+  it('una sesión en curso con una serie hecha cuenta como día; sin series hechas no', async () => {
+    const db = await createMigratedTestDb();
+    const biceps = (await findExerciseByName(db, 'Biceps'))!;
+    const id = await startWorkout(db, { exerciseIds: [biceps.id], date: '2026-11-28', now: new Date(2026, 10, 28) });
+    expect((await getMonthComparison(db, '2026-11-29', '2026-11-29')).lines[0].current).toBe(0);
+    await db.runAsync('UPDATE sets SET done = 1, weight_kg = 10, reps = 10');
+    const result = await getMonthComparison(db, '2026-11-29', '2026-11-29');
+    expect(id).toBeGreaterThan(0);
+    expect(result.lines[0].current).toBe(1);
+    expect(result.lines[1]).toMatchObject({ key: 'volume', current: 100 });
+  });
+
+  it('redondea el volumen para ocultar ruido de coma flotante', async () => {
+    const db = await createMigratedTestDb();
+    await log(db, '2026-11-02', { Biceps: [{ weightKg: 0.1, reps: 3 }, { weightKg: 0.7, reps: 3 }, { weightKg: 21.4, reps: 1 }] });
+    const result = await getMonthComparison(db, '2026-11-29', '2026-11-29');
+    expect(result.lines[1].current).toBe(23.8);
+  });
+
+  it('limita las repeticiones sin peso a los 2 ejercicios con más sesiones', async () => {
+    const db = await createMigratedTestDb();
+    await log(db, '2026-11-02', { 'Pull ups': [{ reps: 6, bandReps: 3 }], 'Push ups': [{ reps: 20 }], 'Chin ups': [{ reps: 3 }] });
+    await log(db, '2026-11-04', { 'Pull ups': [{ reps: 7 }], 'Push ups': [{ reps: 25 }], 'Chin ups': [{ reps: 4 }] });
+    await log(db, '2026-10-04', { 'Pull ups': [{ reps: 5 }], 'Chin ups': [{ reps: 2 }] });
+    await log(db, '2026-10-06', { 'Dead hang': [{ durationS: 60 }] }); // timed: no cuenta
+
+    const result = await getMonthComparison(db, '2026-11-29', '2026-11-29');
+    const reps = result.lines.filter((l) => l.unit === 'reps');
+    // Pull ups: 3 sesiones, Chin ups: 3 (empate, gana por nombre: Chin ups < Pull ups), Push ups: 2.
+    expect(reps.map((l) => l.label)).toEqual(['Chin ups sin banda', 'Pull ups sin banda']);
+    expect(reps[1]).toMatchObject({ current: 13, previous: 5 });
+    expect(reps[0]).toMatchObject({ key: expect.stringMatching(/^reps:\d+$/), current: 7, previous: 2 });
+  });
+
+  it('suma distancia y cae a minutos cuando no hay distancia, ordenado por nombre', async () => {
+    const db = await createMigratedTestDb();
+    await log(db, '2026-11-02', { Trote: [{ distanceKm: 5.1, durationS: 1700 }, { distanceKm: 0.3 }], Bici: [{ durationS: 2430 }] });
+    await log(db, '2026-10-02', { Trote: [{ distanceKm: 4 }], Bici: [{ durationS: 600 }] });
+    const result = await getMonthComparison(db, '2026-11-29', '2026-11-29');
+    const cardio = result.lines.filter((l) => l.unit === 'km' || l.unit === 'min');
+    expect(cardio.map((l) => [l.label, l.unit, l.current, l.previous])).toEqual([
+      ['Bici', 'min', 41, 10],
+      ['Trote', 'km', 5.4, 4],
+    ]);
+    expect(cardio[0].key).toMatch(/^min:\d+$/);
+    expect(cardio[1].key).toMatch(/^km:\d+$/);
+  });
+
+  it('un mes pasado usa meses completos', async () => {
+    const db = await createMigratedTestDb();
+    await log(db, '2026-10-31', { Biceps: [{ weightKg: 10, reps: 10 }] });
+    await log(db, '2026-09-30', { Biceps: [{ weightKg: 10, reps: 5 }] });
+    const result = await getMonthComparison(db, '2026-10-12', '2026-11-29');
+    expect(result.partial).toBe(false);
+    expect(result.lines[0]).toMatchObject({ current: 1, previous: 1 });
+    expect(result.lines[1]).toMatchObject({ current: 100, previous: 50 });
+  });
+});
+
+describe('getExerciseSeries', () => {
+  it('da un punto por sesión con series hechas, de la más antigua a la más nueva', async () => {
+    const db = await createMigratedTestDb();
+    const biceps = (await findExerciseByName(db, 'Biceps'))!;
+    await log(db, '2026-11-10', { Biceps: [{ weightKg: 10, reps: 10 }, { weightKg: 12, reps: 8 }] });
+    const w1 = await log(db, '2026-11-01', { Biceps: [{ weightKg: 8, reps: 12 }] }, { label: 'ligero' });
+    const planned = await createWorkout(db, { date: '2026-11-15' });
+    const we = await addWorkoutExercise(db, planned, biceps.id);
+    await addSet(db, we, { weightKg: 50, reps: 1 }, { done: false });
+    await log(db, '2026-11-12', { 'Hammer curls': [{ weightKg: 5, reps: 5 }] });
+
+    const series = await getExerciseSeries(db, biceps.id);
+    expect(series.map((p) => p.date)).toEqual(['2026-11-01', '2026-11-10']);
+    expect(series[0]).toMatchObject({ workoutId: w1, label: 'ligero', sets: 1, topWeightKg: 8, volumeKg: 96 });
+    expect(series[1]).toMatchObject({
+      label: null, sets: 2, topWeightKg: 12, volumeKg: 196, reps: 18, bestReps: 10,
+      bandReps: 0, paceSPerKm: null, bestDurationS: null,
+    });
+  });
+
+  it('calcula banda, duración, distancia y ritmo', async () => {
+    const db = await createMigratedTestDb();
+    await log(db, '2026-11-01', { 'Pull ups': [{ reps: 6, bandReps: 3 }, { reps: 5, bandReps: 3 }, { bandReps: 9 }] });
+    await log(db, '2026-11-02', { 'Dead hang': [{ durationS: 30 }, { durationS: 60 }] });
+    await log(db, '2026-11-03', { Trote: [{ distanceKm: 5, durationS: 1710 }] });
+    const pull = (await getExerciseSeries(db, (await findExerciseByName(db, 'Pull ups'))!.id))[0];
+    expect(pull).toMatchObject({ reps: 11, bandReps: 15, bestReps: 6, topWeightKg: null, volumeKg: 0 });
+    const hang = (await getExerciseSeries(db, (await findExerciseByName(db, 'Dead hang'))!.id))[0];
+    expect(hang).toMatchObject({ bestDurationS: 60, totalDurationS: 90, bestReps: null });
+    const run = (await getExerciseSeries(db, (await findExerciseByName(db, 'Trote'))!.id))[0];
+    expect(run).toMatchObject({ distanceKm: 5, totalDurationS: 1710, paceSPerKm: 342 });
+  });
+});
+
+describe('listExerciseSummaries', () => {
+  it('ordena primero los que tienen historial y luego el resto por nombre', async () => {
+    const db = await createMigratedTestDb();
+    await log(db, '2026-11-01', { Sentadilla: [{ weightKg: 20, reps: 10 }] });
+    await log(db, '2026-11-20', { Biceps: [{ weightKg: 10, reps: 10 }] });
+    await log(db, '2026-11-25', { Biceps: [{ weightKg: 10, reps: 10 }] });
+    const planned = await createWorkout(db, { date: '2026-11-28' });
+    const we = await addWorkoutExercise(db, planned, (await findExerciseByName(db, 'Bici'))!.id);
+    await addSet(db, we, { distanceKm: 3 }, { done: false });
+
+    const summaries = await listExerciseSummaries(db);
+    expect(summaries).toHaveLength(14);
+    expect(summaries.slice(0, 2).map((s) => [s.exercise.name, s.sessions, s.lastDate])).toEqual([
+      ['Biceps', 2, '2026-11-25'],
+      ['Sentadilla', 1, '2026-11-01'],
+    ]);
+    const rest = summaries.slice(2).map((s) => s.exercise.name);
+    expect(rest).toEqual([...rest].sort((a, b) => a.localeCompare(b, 'es', { sensitivity: 'base' })));
+    expect(summaries[2]).toMatchObject({ sessions: 0, lastDate: null });
+    expect(rest).toContain('Bici');
+  });
+});

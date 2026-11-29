@@ -21,6 +21,10 @@ export const palette = {
     /** Cambio en contra (bajó). */
     negative: '#C2410C',
     danger: '#C62828',
+    /** Un color por tipo de entrenamiento (mapa de calor). Siempre acompañados de una leyenda. */
+    catFuerza: '#3D4EE6',
+    catCalistenia: '#0B8A6E',
+    catCardio: '#D97706',
   },
   dark: {
     background: '#0E0F12',
@@ -36,6 +40,9 @@ export const palette = {
     positive: '#4ADE80',
     negative: '#FB923C',
     danger: '#F87171',
+    catFuerza: '#8C97FF',
+    catCalistenia: '#34D399',
+    catCardio: '#FBBF24',
   },
 } as const;
 

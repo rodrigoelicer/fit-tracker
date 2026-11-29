@@ -2,6 +2,7 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { ConsistencyHeatmap } from '@/components/stats/consistency-heatmap';
 import { MonthCard } from '@/components/stats/month-card';
 import { Card } from '@/components/ui/card';
 import { Icon } from '@/components/ui/icon';
@@ -32,6 +33,7 @@ export default function ProgressScreen() {
   return (
     <Screen title="Progreso">
       <MonthCard month={month} onChangeMonth={setMonth} />
+      <ConsistencyHeatmap />
       <Txt variant="heading">Ejercicios</Txt>
       {data !== undefined && withHistory.length === 0 ? (
         <Txt color="textSecondary">

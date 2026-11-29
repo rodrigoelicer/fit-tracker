@@ -11,8 +11,10 @@ import { Txt } from '@/components/ui/txt';
 import { spacing } from '@/constants/theme';
 import { restoreBackup } from '@/db/backup';
 import { useDb, useQuery, useWrite } from '@/db/hooks';
+import { getActiveWorkout } from '@/db/session';
 import { formatDayLong, toIsoDate } from '@/domain/dates';
 import { pickBackup, shareBackup } from '@/services/backup-files';
+import { stopRestTimer } from '@/services/rest-timer';
 
 function message(error: unknown): string | undefined {
   return error instanceof Error ? error.message : undefined;
@@ -49,17 +51,21 @@ export default function SettingsScreen() {
       const exportedText = Number.isNaN(exported.getTime())
         ? 'fecha desconocida'
         : formatDayLong(toIsoDate(exported));
+      const active = await getActiveWorkout(db);
       const ok = await confirmAsync({
         title: '¿Restaurar este respaldo?',
         message:
           `Se reemplazará TODO lo que hay ahora en la app por el contenido del archivo: ` +
           `${backup.workouts.length} sesiones, exportado el ${exportedText}. ` +
-          `Lo que tienes ahora se perderá.`,
+          `Lo que tienes ahora se perderá` +
+          (active ? ', incluida la sesión que tienes en curso.' : '.'),
         confirmLabel: 'Reemplazar todo',
         destructive: true,
       });
       if (!ok) return;
       const result = await write((d) => restoreBackup(d, backup));
+      // El descanso que estuviera corriendo era de la sesión que se acaba de reemplazar.
+      await stopRestTimer(db);
       notify(
         'Respaldo restaurado',
         `${result.workouts} sesiones, ${result.sets} series y ${result.exercises} ejercicios.`,

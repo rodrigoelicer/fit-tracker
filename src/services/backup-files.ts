@@ -26,6 +26,24 @@ export async function shareBackup(db: Db): Promise<void> {
   });
 }
 
+/**
+ * Lee como texto el archivo que devolvió el selector. Se intenta primero con la API de archivos y,
+ * si Android niega la lectura (pasa en Expo Go, que solo deja leer las carpetas propias de la app),
+ * se lee con `fetch`, que en React Native también abre URIs `file://` y `content://`.
+ */
+async function readPickedText(uri: string): Promise<string> {
+  try {
+    return await new File(uri).text();
+  } catch (fileError) {
+    try {
+      const response = await fetch(uri);
+      return await response.text();
+    } catch {
+      throw fileError;
+    }
+  }
+}
+
 /** Deja elegir un archivo y lo valida. null si se cancela; lanza Error si no es un respaldo. */
 export async function pickBackup(): Promise<BackupFile | null> {
   const result = await DocumentPicker.getDocumentAsync({
@@ -34,6 +52,6 @@ export async function pickBackup(): Promise<BackupFile | null> {
   });
   if (result.canceled) return null;
   const asset = result.assets[0];
-  const text = asset.file ? await asset.file.text() : await new File(asset.uri).text();
+  const text = asset.file ? await asset.file.text() : await readPickedText(asset.uri);
   return parseBackup(text);
 }

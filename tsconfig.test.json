@@ -1,0 +1,14 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "types": ["node"]
+  },
+  "include": [
+    "vitest.config.mts",
+    "src/db/**/*.ts",
+    "src/domain/**/*.ts"
+  ],
+  "exclude": [
+    "node_modules"
+  ]
+}

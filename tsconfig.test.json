@@ -6,7 +6,8 @@
   "include": [
     "vitest.config.mts",
     "src/db/**/*.ts",
-    "src/domain/**/*.ts"
+    "src/domain/**/*.ts",
+    "src/components/**/*.ts"
   ],
   "exclude": [
     "node_modules"

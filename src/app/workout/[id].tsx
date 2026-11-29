@@ -1,0 +1,153 @@
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { StyleSheet, View } from 'react-native';
+
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { confirmAsync, notify } from '@/components/ui/dialog';
+import { Screen } from '@/components/ui/screen';
+import { Txt } from '@/components/ui/txt';
+import { spacing } from '@/constants/theme';
+import { useDb, useQuery, useWrite } from '@/db/hooks';
+import { deleteWorkout, getWorkoutDetail } from '@/db/repo';
+import { getActiveWorkout, reopenWorkout, startWorkout } from '@/db/session';
+import { formatDayLong, formatDayShort } from '@/domain/dates';
+import { formatPace, formatSet } from '@/domain/format';
+
+export default function WorkoutScreen() {
+  const { id: idParam } = useLocalSearchParams<{ id: string }>();
+  const id = Number(idParam);
+  const router = useRouter();
+  const db = useDb();
+  const write = useWrite();
+  const { data: workout, loading } = useQuery((d) => getWorkoutDetail(d, id), [id]);
+
+  if (!workout) {
+    return (
+      <Screen>
+        <Stack.Screen options={{ title: 'Sesión' }} />
+        {loading ? null : <Txt color="textSecondary">No se encontró la sesión</Txt>}
+      </Screen>
+    );
+  }
+
+  /** true si hay otra sesión en curso (y avisa al usuario). */
+  const blockedByActive = async (): Promise<boolean> => {
+    const active = await getActiveWorkout(db);
+    if (!active || active.id === workout.id) return false;
+    notify(
+      'Ya hay una sesión en curso',
+      'Termínala o descártala antes de repetir o editar otra sesión.',
+    );
+    return true;
+  };
+
+  const repeat = async () => {
+    try {
+      if (await blockedByActive()) return;
+      await write((d) => startWorkout(d, { fromWorkoutId: workout.id }));
+      router.replace('/session');
+    } catch (error) {
+      notify('No se pudo iniciar la sesión', error instanceof Error ? error.message : undefined);
+    }
+  };
+
+  const edit = async () => {
+    try {
+      if (await blockedByActive()) return;
+      await write((d) => reopenWorkout(d, workout.id));
+      router.replace('/session');
+    } catch (error) {
+      notify('No se pudo abrir la sesión', error instanceof Error ? error.message : undefined);
+    }
+  };
+
+  const remove = async () => {
+    const ok = await confirmAsync({
+      title: '¿Eliminar esta sesión?',
+      message: `Se borrará la sesión del ${formatDayLong(workout.date)} con todas sus series.`,
+      confirmLabel: 'Eliminar',
+      destructive: true,
+    });
+    if (!ok) return;
+    try {
+      await write((d) => deleteWorkout(d, workout.id));
+      router.back();
+    } catch (error) {
+      notify('No se pudo eliminar', error instanceof Error ? error.message : undefined);
+    }
+  };
+
+  return (
+    <Screen>
+      <Stack.Screen options={{ title: formatDayShort(workout.date) }} />
+      <View style={styles.heading}>
+        <Txt variant="heading">{formatDayLong(workout.date)}</Txt>
+        {workout.title ? <Txt color="textSecondary">{workout.title}</Txt> : null}
+      </View>
+
+      {workout.exercises.map((item) => {
+        const done = item.sets.filter((set) => set.done);
+        return (
+          <Card key={item.id}>
+            <Txt variant="bodyStrong">
+              {item.label ?? item.exercise.name}
+              {item.label ? (
+                <Txt variant="body" color="textMuted">{`  ${item.exercise.name}`}</Txt>
+              ) : null}
+            </Txt>
+            {done.length === 0 ? (
+              <Txt variant="label" color="textMuted">
+                Sin series
+              </Txt>
+            ) : (
+              done.map((set, index) => {
+                const showPace =
+                  item.exercise.kind === 'cardio' &&
+                  (set.distanceKm ?? 0) > 0 &&
+                  (set.durationS ?? 0) > 0;
+                return (
+                  <View key={set.id} style={styles.setRow}>
+                    <Txt variant="label" color="textMuted" tabular style={styles.setNumber}>
+                      {index + 1}
+                    </Txt>
+                    <Txt tabular style={styles.setText}>
+                      {formatSet(set, item.exercise)}
+                    </Txt>
+                    {showPace ? (
+                      <Txt variant="label" color="textSecondary" tabular>
+                        {formatPace((set.durationS as number) / (set.distanceKm as number))}
+                      </Txt>
+                    ) : null}
+                  </View>
+                );
+              })
+            )}
+          </Card>
+        );
+      })}
+
+      {workout.note ? (
+        <Card>
+          <Txt variant="label" color="textMuted">
+            Nota
+          </Txt>
+          <Txt>{workout.note}</Txt>
+        </Card>
+      ) : null}
+
+      <View style={styles.actions}>
+        <Button title="Repetir esta sesión" icon="restore" onPress={repeat} />
+        <Button title="Editar" variant="secondary" icon="edit" onPress={edit} />
+        <Button title="Eliminar" variant="danger" icon="delete" onPress={remove} />
+      </View>
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  heading: { gap: spacing.xs },
+  setRow: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.md },
+  setNumber: { width: 20 },
+  setText: { flex: 1 },
+  actions: { gap: spacing.sm },
+});

@@ -220,7 +220,7 @@ export default function ImportNotesScreen() {
   return (
     <Screen
       footer={
-        <Button title="Ver historial" size="lg" onPress={() => router.replace('/history')} />
+        <Button title="Ver historial" size="lg" onPress={() => router.dismissTo('/history')} />
       }>
       <Txt variant="title">Listo</Txt>
       {summary ? (

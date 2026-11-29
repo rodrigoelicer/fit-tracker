@@ -1,0 +1,133 @@
+import { useState } from 'react';
+import { StyleSheet, TextInput, View } from 'react-native';
+
+import { fontSize, radius, spacing, useTheme } from '@/constants/theme';
+
+import { IconButton } from './button';
+import { Txt } from './txt';
+
+export interface StepperProps {
+  /** null = sin valor todavía. */
+  value: number | null;
+  onChange: (value: number) => void;
+  /** Cuánto suma o resta cada toque. Por defecto 1. */
+  step?: number;
+  min?: number;
+  max?: number;
+  /** Unidad que se muestra bajo el número, por ejemplo "kg" o "reps". */
+  unit?: string;
+  /** `lg` para la serie actual, `md` para el resto. */
+  size?: 'md' | 'lg';
+  /** Nombre del campo para lectores de pantalla, por ejemplo "Peso". */
+  label: string;
+}
+
+function clamp(value: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, value));
+}
+
+/** Evita valores como 10.499999 al sumar pasos decimales. */
+function roundToStep(value: number, step: number): number {
+  const decimals = (String(step).split('.')[1] ?? '').length;
+  return Number(value.toFixed(Math.max(decimals, 2)));
+}
+
+export function formatNumber(value: number): string {
+  return String(Number(value.toFixed(2)));
+}
+
+/** Contador con botones − y +. El número también se puede tocar para escribirlo directo. */
+export function Stepper({
+  value,
+  onChange,
+  step = 1,
+  min = 0,
+  max = 9999,
+  unit,
+  size = 'md',
+  label,
+}: StepperProps) {
+  const { colors } = useTheme();
+  // Mientras se escribe se muestra el texto tal cual (para poder teclear "11." camino a "11.5").
+  const [draft, setDraft] = useState<string | null>(null);
+
+  const bump = (direction: 1 | -1) => {
+    const base = value ?? 0;
+    onChange(clamp(roundToStep(base + direction * step, step), min, max));
+  };
+
+  // Cada tecla válida se informa de inmediato: si el valor solo se guardara al salir del campo,
+  // tocar "Hecho" con el teclado abierto confirmaría la serie con el número anterior.
+  const onChangeText = (text: string) => {
+    setDraft(text);
+    const parsed = Number(text.replace(',', '.'));
+    if (text.trim() !== '' && Number.isFinite(parsed)) onChange(clamp(parsed, min, max));
+  };
+
+  const endEditing = () => setDraft(null);
+
+  const buttonSize = size === 'lg' ? 56 : 44;
+
+  return (
+    <View style={styles.row}>
+      <IconButton
+        icon="remove"
+        label={`Bajar ${label}`}
+        filled
+        size={buttonSize}
+        onPress={() => bump(-1)}
+        disabled={value !== null && value <= min}
+      />
+      <View style={[styles.valueBox, { width: size === 'lg' ? 124 : 84 }]}>
+        <TextInput
+          accessibilityLabel={label}
+          keyboardType="decimal-pad"
+          selectTextOnFocus
+          value={draft ?? (value === null ? '' : formatNumber(value))}
+          placeholder="–"
+          placeholderTextColor={colors.textMuted}
+          onChangeText={onChangeText}
+          onBlur={endEditing}
+          onSubmitEditing={endEditing}
+          style={[
+            styles.input,
+            { color: colors.text, fontSize: size === 'lg' ? fontSize.display : fontSize.heading },
+          ]}
+        />
+        {unit ? (
+          <Txt variant="caption" color="textSecondary">
+            {unit}
+          </Txt>
+        ) : null}
+      </View>
+      <IconButton
+        icon="add"
+        label={`Subir ${label}`}
+        filled
+        size={buttonSize}
+        onPress={() => bump(1)}
+        disabled={value !== null && value >= max}
+      />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  // Ancho fijo: un campo de texto sin ancho crece distinto en cada plataforma y empuja el botón +.
+  valueBox: {
+    alignItems: 'center',
+  },
+  input: {
+    width: '100%',
+    padding: 0,
+    textAlign: 'center',
+    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
+    borderRadius: radius.sm,
+  },
+});

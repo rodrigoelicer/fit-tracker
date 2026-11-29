@@ -20,6 +20,11 @@ export interface StepperProps {
   size?: 'md' | 'lg';
   /** Nombre del campo para lectores de pantalla, por ejemplo "Peso". */
   label: string;
+  /**
+   * Se llama cuando el usuario deja el campo vacío. Úsalo en campos opcionales para guardar "sin
+   * valor"; si no se pasa, vaciar el campo no cambia el valor.
+   */
+  onClear?: () => void;
 }
 
 function clamp(value: number, min: number, max: number): number {
@@ -46,12 +51,16 @@ export function Stepper({
   unit,
   size = 'md',
   label,
+  onClear,
 }: StepperProps) {
   const { colors } = useTheme();
   // Mientras se escribe se muestra el texto tal cual (para poder teclear "11." camino a "11.5").
   const [draft, setDraft] = useState<string | null>(null);
 
   const bump = (direction: 1 | -1) => {
+    // En Android tocar un botón no le quita el foco al campo: sin esto el campo seguiría mostrando
+    // lo tecleado aunque el valor ya cambió con + o −.
+    setDraft(null);
     const base = value ?? 0;
     onChange(clamp(roundToStep(base + direction * step, step), min, max));
   };
@@ -59,9 +68,20 @@ export function Stepper({
   // Cada tecla válida se informa de inmediato: si el valor solo se guardara al salir del campo,
   // tocar "Hecho" con el teclado abierto confirmaría la serie con el número anterior.
   const onChangeText = (text: string) => {
-    setDraft(text);
+    if (text.trim() === '') {
+      setDraft(text);
+      onClear?.();
+      return;
+    }
     const parsed = Number(text.replace(',', '.'));
-    if (text.trim() !== '' && Number.isFinite(parsed)) onChange(clamp(parsed, min, max));
+    if (!Number.isFinite(parsed)) {
+      setDraft(text);
+      return;
+    }
+    const clamped = clamp(parsed, min, max);
+    // Si se pasó del límite, el campo muestra el valor que de verdad queda guardado.
+    setDraft(clamped === parsed ? text : formatNumber(clamped));
+    onChange(clamped);
   };
 
   const endEditing = () => setDraft(null);
@@ -78,11 +98,13 @@ export function Stepper({
         onPress={() => bump(-1)}
         disabled={value !== null && value <= min}
       />
-      <View style={[styles.valueBox, { width: size === 'lg' ? 124 : 84 }]}>
+      <View style={[styles.valueBox, { width: size === 'lg' ? 132 : 84 }]}>
         <TextInput
           accessibilityLabel={label}
           keyboardType="decimal-pad"
           selectTextOnFocus
+          // El número grande ya ocupa todo su espacio: no crece con el tamaño de letra del sistema.
+          maxFontSizeMultiplier={1}
           value={draft ?? (value === null ? '' : formatNumber(value))}
           placeholder="–"
           placeholderTextColor={colors.textMuted}

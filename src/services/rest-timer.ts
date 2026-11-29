@@ -61,6 +61,8 @@ let scheduledId: string | null = null;
 let ticker: ReturnType<typeof setInterval> | null = null;
 let finishHapticFor: number | null = null;
 let notificationsReady: Promise<void> | null = null;
+/** true cuando el canal propio existe; si no, se usa el canal por defecto. */
+let channelReady = false;
 /** Cola para que programar, cancelar y guardar nunca se crucen entre sí. */
 let queue: Promise<void> = Promise.resolve();
 const listeners = new Set<() => void>();
@@ -175,14 +177,21 @@ function setupNotifications(): Promise<void> {
       });
       // En Android 13+ el permiso solo se puede pedir después de crear al menos un canal.
       if (Platform.OS === 'android') {
-        await Notifications.setNotificationChannelAsync(CHANNEL_ID, {
-          name: 'Descanso',
-          description: 'Avisa cuando termina el descanso entre series.',
-          importance: AndroidImportance.HIGH,
-          vibrationPattern: [0, 400, 200, 400],
-          enableVibrate: true,
-          lockscreenVisibility: AndroidNotificationVisibility.PUBLIC,
-        });
+        try {
+          await Notifications.setNotificationChannelAsync(CHANNEL_ID, {
+            name: 'Descanso',
+            description: 'Avisa cuando termina el descanso entre series.',
+            importance: AndroidImportance.HIGH,
+            vibrationPattern: [0, 400, 200, 400],
+            enableVibrate: true,
+            lockscreenVisibility: AndroidNotificationVisibility.PUBLIC,
+          });
+          channelReady = true;
+        } catch (error) {
+          // En Expo Go crear un canal falla siempre (visto en el emulador, incluso con la
+          // configuración mínima). Se sigue igual: el aviso sale por el canal por defecto.
+          console.warn('No se pudo crear el canal de notificaciones de descanso', error);
+        }
       }
       const current = await Notifications.getPermissionsAsync();
       setAccess(
@@ -214,7 +223,7 @@ async function scheduleAt(endsAt: number, body: string): Promise<string | null> 
       trigger: {
         type: Notifications.SchedulableTriggerInputTypes.DATE,
         date: new Date(endsAt),
-        channelId: CHANNEL_ID,
+        channelId: channelReady ? CHANNEL_ID : undefined,
         delivery,
       },
     });

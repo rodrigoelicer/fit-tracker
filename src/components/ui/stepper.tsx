@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 
 import { fontSize, radius, spacing, useTheme } from '@/constants/theme';
@@ -57,12 +57,25 @@ export function Stepper({
   // Mientras se escribe se muestra el texto tal cual (para poder teclear "11." camino a "11.5").
   const [draft, setDraft] = useState<string | null>(null);
 
+  // Último valor informado. Varios toques seguidos en + o − llegan antes de que la pantalla se
+  // vuelva a dibujar con el valor nuevo; si cada toque partiera de `value`, se perderían (en el
+  // emulador dos toques rápidos sumaban uno solo).
+  const latest = useRef(value);
+  useEffect(() => {
+    latest.current = value;
+  }, [value]);
+
+  const report = (next: number) => {
+    latest.current = next;
+    onChange(next);
+  };
+
   const bump = (direction: 1 | -1) => {
     // En Android tocar un botón no le quita el foco al campo: sin esto el campo seguiría mostrando
     // lo tecleado aunque el valor ya cambió con + o −.
     setDraft(null);
-    const base = value ?? 0;
-    onChange(clamp(roundToStep(base + direction * step, step), min, max));
+    const base = latest.current ?? 0;
+    report(clamp(roundToStep(base + direction * step, step), min, max));
   };
 
   // Cada tecla válida se informa de inmediato: si el valor solo se guardara al salir del campo,
@@ -70,7 +83,10 @@ export function Stepper({
   const onChangeText = (text: string) => {
     if (text.trim() === '') {
       setDraft(text);
-      onClear?.();
+      if (onClear) {
+        latest.current = null;
+        onClear();
+      }
       return;
     }
     const parsed = Number(text.replace(',', '.'));
@@ -81,7 +97,7 @@ export function Stepper({
     const clamped = clamp(parsed, min, max);
     // Si se pasó del límite, el campo muestra el valor que de verdad queda guardado.
     setDraft(clamped === parsed ? text : formatNumber(clamped));
-    onChange(clamped);
+    report(clamped);
   };
 
   const endEditing = () => setDraft(null);

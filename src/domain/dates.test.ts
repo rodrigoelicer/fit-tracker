@@ -48,11 +48,13 @@ describe('dates', () => {
     expect(monthKey('2026-11-27')).toBe('2026-11');
   });
 
-  it('da formatos en español', () => {
-    expect(formatDayShort('2026-11-27')).toBe('vie 27 nov');
-    expect(formatDayLong('2026-11-27')).toBe('viernes 27 de noviembre');
-    expect(formatMonthYear('2026-11-27')).toBe('Noviembre 2026');
-    expect(monthName('2026-11-27')).toBe('noviembre');
-    expect(formatDayShort('2026-11-25')).toBe('mié 25 nov');
+  it('da formatos en inglés, con el día antes del mes', () => {
+    expect(formatDayShort('2026-11-27')).toBe('Fri 27 Nov');
+    expect(formatDayLong('2026-11-27')).toBe('Friday 27 November');
+    expect(formatDayLong('2026-11-30')).toBe('Monday 30 November');
+    expect(formatMonthYear('2026-11-27')).toBe('November 2026');
+    expect(monthName('2026-11-27')).toBe('November');
+    expect(formatDayShort('2026-11-25')).toBe('Wed 25 Nov');
+    expect(formatDayShort('2026-08-02')).toBe('Sun 2 Aug');
   });
 });

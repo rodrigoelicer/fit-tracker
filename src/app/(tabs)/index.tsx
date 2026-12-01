@@ -29,8 +29,8 @@ function formatTime(iso: string): string {
 }
 
 function startedText(workout: WorkoutDetail, today: string): string {
-  const day = workout.date === today ? 'hoy' : formatDayShort(workout.date);
-  return workout.startedAt ? `Empezó ${day} a las ${formatTime(workout.startedAt)}` : `Empezó ${day}`;
+  const day = workout.date === today ? 'today' : formatDayShort(workout.date);
+  return workout.startedAt ? `Started ${day} at ${formatTime(workout.startedAt)}` : `Started ${day}`;
 }
 
 export default function TrainScreen() {
@@ -62,7 +62,7 @@ export default function TrainScreen() {
       );
     } catch (error) {
       navigating.current = false;
-      notify('No se pudo empezar la sesión', error instanceof Error ? error.message : String(error));
+      notify("Couldn't start the workout", error instanceof Error ? error.message : String(error));
       return;
     }
     router.push('/session');
@@ -73,9 +73,9 @@ export default function TrainScreen() {
 
   return (
     <Screen
-      title="Entrenar"
+      title="Train"
       titleRight={
-        <IconButton icon="settings" label="Ajustes" onPress={() => go('/settings')} />
+        <IconButton icon="settings" label="Settings" onPress={() => go('/settings')} />
       }>
       {active && data ? (
         <ActiveSessionCard workout={active} today={data.today} onContinue={() => go('/session')} />
@@ -85,7 +85,7 @@ export default function TrainScreen() {
 
       {data && !active ? (
         <View style={styles.section}>
-          <Txt variant="heading">Empezar</Txt>
+          <Txt variant="heading">Start</Txt>
           {routines.length > 0 ? (
             routines.map((routine) => (
               <RoutineCard
@@ -96,20 +96,20 @@ export default function TrainScreen() {
             ))
           ) : (
             <Card>
-              <Txt variant="heading">Trae tu historial</Txt>
+              <Txt variant="heading">Bring in your history</Txt>
               <Txt color="textSecondary">
-                Importa un archivo con tus entrenamientos anteriores y la app arma tu historial y
-                tus rutinas, con los pesos y repeticiones de la última vez listos para repetir.
+                Import a file with your past workouts and the app builds your history and your
+                routines, with the weights and reps from last time ready to repeat.
               </Txt>
               <Button
-                title="Importar desde un archivo"
+                title="Import from a file"
                 icon="upload_file"
                 onPress={() => go('/settings/import-file')}
               />
             </Card>
           )}
           <Button
-            title="Sesión vacía"
+            title="Empty workout"
             icon="add"
             variant="secondary"
             onPress={() => void start()}
@@ -138,21 +138,21 @@ function ActiveSessionCard({
 
   return (
     <Card style={[styles.activeCard, { borderColor: colors.accent }]}>
-      <Txt variant="heading">Sesión en curso</Txt>
+      <Txt variant="heading">Workout in progress</Txt>
       {workout.title ? (
         <Txt variant="label" color="accent" numberOfLines={1}>
           {workout.title}
         </Txt>
       ) : null}
       <Txt color="textSecondary">
-        {startedText(workout, today)} · {plural(doneSets, 'serie hecha', 'series hechas')}
+        {startedText(workout, today)} · {plural(doneSets, 'set done', 'sets done')}
       </Txt>
       {names ? (
         <Txt variant="label" numberOfLines={2}>
           {names}
         </Txt>
       ) : null}
-      <Button title="Continuar" icon="play_arrow" size="lg" onPress={onContinue} />
+      <Button title="Continue" icon="play_arrow" size="lg" onPress={onContinue} />
     </Card>
   );
 }
@@ -169,7 +169,7 @@ function RoutineCard({ routine, onPress }: { routine: Routine; onPress: () => vo
         {routine.exerciseNames.join(' · ')}
       </Txt>
       <Txt variant="caption" color="textSecondary">
-        Última vez {formatDayShort(routine.lastDate)} · {plural(routine.timesDone, 'vez', 'veces')}
+        Last done {formatDayShort(routine.lastDate)} · {plural(routine.timesDone, 'time', 'times')}
       </Txt>
     </Card>
   );

@@ -33,14 +33,14 @@ export function RestTimerBar({ inert = false }: RestTimerBarProps) {
       <View style={[styles.finishedRow, inert && styles.inert]}>
         <Icon name="check_circle" size={32} color="positive" />
         <View style={styles.flex}>
-          <Txt variant="heading">Descanso terminado</Txt>
+          <Txt variant="heading">Rest over</Txt>
           {state.exerciseName ? (
             <Txt variant="caption" color="textSecondary" numberOfLines={1}>
               {state.exerciseName}
             </Txt>
           ) : null}
         </View>
-        <Button title="Cerrar" variant="secondary" onPress={() => void stopRestTimer(db)} />
+        <Button title="Close" variant="secondary" onPress={() => void stopRestTimer(db)} />
       </View>
     );
   }
@@ -50,12 +50,12 @@ export function RestTimerBar({ inert = false }: RestTimerBarProps) {
   return (
     <View style={[styles.container, inert && styles.inert]}>
       <View style={styles.timeRow}>
-        <Txt variant="display" tabular accessibilityLabel={`Descanso, quedan ${formatClock(remainingSeconds)}`}>
+        <Txt variant="display" tabular accessibilityLabel={`Rest, ${formatClock(remainingSeconds)} left`}>
           {formatClock(remainingSeconds)}
         </Txt>
         <View style={styles.flex}>
           <Txt variant="label" color="textSecondary">
-            Descanso
+            Rest
           </Txt>
           {state.exerciseName ? (
             <Txt variant="caption" color="textMuted" numberOfLines={1}>
@@ -83,7 +83,7 @@ export function RestTimerBar({ inert = false }: RestTimerBarProps) {
           style={styles.action}
         />
         <Button
-          title="Saltar"
+          title="Skip"
           variant="ghost"
           icon="skip_next"
           onPress={() => void stopRestTimer(db)}
@@ -93,9 +93,9 @@ export function RestTimerBar({ inert = false }: RestTimerBarProps) {
       {access.granted === false ? (
         <View style={styles.permissionRow}>
           <Txt variant="caption" color="textSecondary" style={styles.flex}>
-            Las notificaciones están desactivadas: no avisará con el teléfono bloqueado
+            Notifications are off: you will not be alerted while the phone is locked
           </Txt>
-          <Button title="Activar" variant="ghost" onPress={() => void enableNotifications()} />
+          <Button title="Turn on" variant="ghost" onPress={() => void enableNotifications()} />
         </View>
       ) : null}
     </View>

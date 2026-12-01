@@ -240,14 +240,14 @@ export function formatRecordValue(metric: RecordMetric, value: number): string {
 export function recordLabel(metric: RecordMetric): string {
   switch (metric) {
     case 'weight':
-      return 'Peso máximo';
+      return 'Max weight';
     case 'reps':
-      return 'Mejor serie';
+      return 'Best set';
     case 'duration':
-      return 'Mejor tiempo';
+      return 'Best time';
     case 'distance':
-      return 'Más distancia';
+      return 'Longest distance';
     case 'pace':
-      return 'Mejor ritmo';
+      return 'Best pace';
   }
 }

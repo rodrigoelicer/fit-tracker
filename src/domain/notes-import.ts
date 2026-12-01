@@ -73,7 +73,7 @@ function upperFirst(text: string): string {
 
 function catalogSpec(name: string): NewExercise {
   const entry = CATALOG.find((candidate) => candidate.name === name);
-  if (!entry) throw new Error(`Falta ${name} en el catálogo`);
+  if (!entry) throw new Error(`${name} is missing from the catalog`);
   return {
     name: entry.name,
     kind: entry.kind,
@@ -107,6 +107,9 @@ function inferSpec(name: string, sets: ParsedSet[]): NewExercise {
   return { name, kind: 'cardio', category: 'cardio', usesWeight: false, usesBand: false, restSeconds: defaultRestSeconds('cardio') };
 }
 
+/** El ejercicio del catálogo al que van los trotes con nombre propio. */
+const RUNNING = 'Running';
+
 /**
  * En las notas, una línea que solo trae distancias y no es un ejercicio conocido es un trote con
  * nombre propio ("Cerro 6km"). En un archivo JSON el nombre se respeta tal cual.
@@ -124,7 +127,7 @@ export function canonicalExercise(entry: ParsedEntry): { name: string; label: st
   const label = entry.label ?? null;
   const catalogEntry = findInCatalog(entry.rawName);
   if (catalogEntry) return { name: catalogEntry.name, label };
-  if (isNamedRun(entry)) return { name: 'Trote', label: entry.rawName };
+  if (isNamedRun(entry)) return { name: RUNNING, label: entry.rawName };
   return { name: upperFirst(entry.rawName), label };
 }
 
@@ -155,7 +158,7 @@ function resolveExercise(
   }
 
   if (isNamedRun(entry)) {
-    return { name: 'Trote', spec: catalogSpec('Trote'), label: entry.rawName };
+    return { name: RUNNING, spec: catalogSpec(RUNNING), label: entry.rawName };
   }
 
   const definition = definitions.get(normalizeName(entry.rawName));

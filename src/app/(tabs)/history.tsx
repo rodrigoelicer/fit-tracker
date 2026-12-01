@@ -80,26 +80,26 @@ export default function HistoryScreen() {
 
   const removeNote = async (note: DayNote) => {
     const ok = await confirmAsync({
-      title: '¿Borrar esta nota?',
+      title: 'Delete this note?',
       message: note.text,
-      confirmLabel: 'Borrar',
+      confirmLabel: 'Delete',
       destructive: true,
     });
     if (ok) await write((db) => deleteDayNote(db, note.id));
   };
 
   return (
-    <Screen title="Historial" scroll={false}>
+    <Screen title="History" scroll={false}>
       {data && sections.length === 0 ? (
         <View style={styles.empty}>
           <Txt variant="heading" center>
-            Todavía no hay sesiones
+            No workouts yet
           </Txt>
           <Txt color="textSecondary" center>
-            Termina una sesión o trae tu historial desde un archivo.
+            Finish a workout or bring in your history from a file.
           </Txt>
           <Button
-            title="Importar desde un archivo"
+            title="Import from a file"
             icon="upload_file"
             onPress={() => router.push('/settings/import-file')}
           />
@@ -114,7 +114,7 @@ export default function HistoryScreen() {
             <View style={styles.sectionHeader}>
               <Txt variant="heading">{section.title}</Txt>
               <Txt variant="caption" color="textMuted">
-                {section.days === 1 ? '1 día' : `${section.days} días`}
+                {section.days === 1 ? '1 day' : `${section.days} days`}
               </Txt>
             </View>
           )}

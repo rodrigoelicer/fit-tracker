@@ -14,7 +14,7 @@ export interface ConfirmOptions {
  * `Alert.alert`, que en la versión web (la que se usa para revisar pantallas) no hace nada.
  */
 export function confirmAsync(options: ConfirmOptions): Promise<boolean> {
-  const { title, message, confirmLabel = 'Aceptar', destructive } = options;
+  const { title, message, confirmLabel = 'OK', destructive } = options;
   if (Platform.OS === 'web') {
     return Promise.resolve(window.confirm(message ? `${title}\n\n${message}` : title));
   }
@@ -23,7 +23,7 @@ export function confirmAsync(options: ConfirmOptions): Promise<boolean> {
       title,
       message,
       [
-        { text: 'Cancelar', style: 'cancel', onPress: () => resolve(false) },
+        { text: 'Cancel', style: 'cancel', onPress: () => resolve(false) },
         {
           text: confirmLabel,
           style: destructive ? 'destructive' : 'default',

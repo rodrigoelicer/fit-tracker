@@ -14,15 +14,15 @@ export default function TabsLayout() {
         selected: { color: colors.text },
       }}>
       <NativeTabs.Trigger name="index">
-        <NativeTabs.Trigger.Label>Entrenar</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Label>Train</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon md="fitness_center" />
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="history">
-        <NativeTabs.Trigger.Label>Historial</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Label>History</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon md="calendar_month" />
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="progress">
-        <NativeTabs.Trigger.Label>Progreso</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Label>Progress</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon md="monitoring" />
       </NativeTabs.Trigger>
     </NativeTabs>

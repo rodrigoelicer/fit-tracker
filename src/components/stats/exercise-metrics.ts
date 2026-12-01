@@ -42,7 +42,7 @@ export function buildMetrics(exercise: Exercise, series: readonly ExerciseSessio
     return [
       {
         key: 'weight',
-        label: 'Peso máximo',
+        label: 'Max weight',
         kind: 'line',
         items: pick((p) => p.topWeightKg),
         formatAxis: formatWeight,
@@ -50,7 +50,7 @@ export function buildMetrics(exercise: Exercise, series: readonly ExerciseSessio
       },
       {
         key: 'volume',
-        label: 'Volumen',
+        label: 'Volume',
         kind: 'bar',
         items: pick((p) => (p.topWeightKg === null ? null : p.volumeKg)),
         formatAxis: formatWeight,
@@ -63,14 +63,14 @@ export function buildMetrics(exercise: Exercise, series: readonly ExerciseSessio
     return [
       {
         key: 'reps',
-        label: 'Repeticiones',
+        label: 'Reps',
         kind: 'bar',
         stacked,
         items: pick((p) => p.reps + p.bandReps),
         formatAxis: formatNumber,
         formatValue: (p) =>
           stacked
-            ? `${formatNumber(p.reps)} sin ayuda · ${formatNumber(p.bandReps)} con banda`
+            ? `${formatNumber(p.reps)} unassisted · ${formatNumber(p.bandReps)} with band`
             : `${formatNumber(p.reps)} reps`,
       },
     ];
@@ -79,7 +79,7 @@ export function buildMetrics(exercise: Exercise, series: readonly ExerciseSessio
     return [
       {
         key: 'time',
-        label: 'Mejor tiempo',
+        label: 'Best time',
         kind: 'line',
         items: pick((p) => p.bestDurationS),
         formatAxis: (v) => `${formatNumber(v)} s`,
@@ -91,7 +91,7 @@ export function buildMetrics(exercise: Exercise, series: readonly ExerciseSessio
   const metrics: Metric[] = [
     {
       key: 'distance',
-      label: 'Distancia',
+      label: 'Distance',
       kind: 'bar',
       items: pick((p) => (p.distanceKm > 0 ? p.distanceKm : null)),
       formatAxis: formatDistance,
@@ -101,12 +101,12 @@ export function buildMetrics(exercise: Exercise, series: readonly ExerciseSessio
   if (pace.length >= 2) {
     metrics.push({
       key: 'pace',
-      label: 'Ritmo',
+      label: 'Pace',
       kind: 'line',
       items: pace,
       formatAxis: (v) => `${formatClock(v)}`,
       formatValue: (p) => formatPace(p.paceSPerKm ?? 0),
-      caption: 'Ritmo en min/km: mientras más bajo, mejor.',
+      caption: 'Pace in min/km: lower is better.',
     });
   }
   return metrics;
@@ -135,14 +135,14 @@ export function describeSession(exercise: Exercise, p: ExerciseSessionPoint): st
       : `${formatDistance(p.distanceKm)} · ${formatPace(p.paceSPerKm)}`;
   }
   if (exercise.usesWeight && p.topWeightKg !== null) {
-    return `${formatWeight(p.topWeightKg)} máx · ${formatWeight(p.volumeKg)} de volumen`;
+    return `${formatWeight(p.topWeightKg)} max · ${formatWeight(p.volumeKg)} volume`;
   }
   const reps =
     p.bandReps > 0
-      ? `${formatNumber(p.reps)} reps + ${formatNumber(p.bandReps)} con banda`
+      ? `${formatNumber(p.reps)} reps + ${formatNumber(p.bandReps)} with band`
       : `${formatNumber(p.reps)} reps`;
   // Peso del cuerpo con lastre: se sigue contando en reps y el peso agregado solo se menciona.
   return p.topWeightKg !== null && p.topWeightKg > 0
-    ? `${reps} · +${formatWeight(p.topWeightKg)} máx`
+    ? `${reps} · +${formatWeight(p.topWeightKg)} max`
     : reps;
 }

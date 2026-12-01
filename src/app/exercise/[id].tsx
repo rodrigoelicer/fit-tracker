@@ -37,22 +37,22 @@ function maxOf(values: (number | null)[]): number | null {
 }
 
 function buildTiles(exercise: Exercise, series: ExerciseSessionPoint[]): Tile[] {
-  const sessions: Tile = { label: 'Sesiones', value: String(series.length) };
+  const sessions: Tile = { label: 'Workouts', value: String(series.length) };
   const last = series[series.length - 1];
 
   if (exercise.kind === 'timed') {
     const best = maxOf(series.map((p) => p.bestDurationS));
-    return [{ label: 'Mejor tiempo', value: best === null ? '–' : formatDuration(best) }, sessions];
+    return [{ label: 'Best time', value: best === null ? '–' : formatDuration(best) }, sessions];
   }
   if (exercise.kind === 'cardio') {
     const farthest = maxOf(series.map((p) => (p.distanceKm > 0 ? p.distanceKm : null)));
     const total = series.reduce((sum, p) => sum + p.distanceKm, 0);
     const paces = series.flatMap((p) => (p.paceSPerKm === null ? [] : [p.paceSPerKm]));
     const tiles: Tile[] = [
-      { label: 'Más distancia', value: farthest === null ? '–' : formatDistance(farthest) },
+      { label: 'Longest distance', value: farthest === null ? '–' : formatDistance(farthest) },
       { label: 'Total', value: formatDistance(total) },
     ];
-    if (paces.length) tiles.push({ label: 'Mejor ritmo', value: formatPace(Math.min(...paces)) });
+    if (paces.length) tiles.push({ label: 'Best pace', value: formatPace(Math.min(...paces)) });
     return [...tiles, sessions];
   }
   if (exercise.usesWeight) {
@@ -60,12 +60,12 @@ function buildTiles(exercise: Exercise, series: ExerciseSessionPoint[]): Tile[] 
     const firstReached = series.find((p) => p.topWeightKg === top);
     return [
       {
-        label: 'Peso máximo',
+        label: 'Max weight',
         value: top === null ? '–' : formatWeight(top),
         note: firstReached ? formatDayShort(firstReached.date) : undefined,
       },
       {
-        label: 'Última sesión',
+        label: 'Last workout',
         value: last?.topWeightKg == null ? '–' : formatWeight(last.topWeightKg),
       },
       sessions,
@@ -74,8 +74,8 @@ function buildTiles(exercise: Exercise, series: ExerciseSessionPoint[]): Tile[] 
   const bestSet = maxOf(series.map((p) => p.bestReps));
   const bestSession = maxOf(series.map((p) => p.reps));
   return [
-    { label: 'Mejor serie', value: bestSet === null ? '–' : formatNumber(bestSet) },
-    { label: 'Más reps en una sesión', value: bestSession === null ? '–' : formatNumber(bestSession) },
+    { label: 'Best set', value: bestSet === null ? '–' : formatNumber(bestSet) },
+    { label: 'Most reps in a workout', value: bestSession === null ? '–' : formatNumber(bestSession) },
     sessions,
   ];
 }
@@ -103,7 +103,7 @@ export default function ExerciseScreen() {
   if (data === null) {
     return (
       <Screen>
-        <Txt color="textSecondary">No se encontró el ejercicio</Txt>
+        <Txt color="textSecondary">Exercise not found</Txt>
       </Screen>
     );
   }
@@ -188,7 +188,7 @@ export default function ExerciseScreen() {
             />
           )
         ) : (
-          <Txt color="textSecondary">Todavía no hay suficientes sesiones para un gráfico</Txt>
+          <Txt color="textSecondary">Not enough workouts for a chart yet</Txt>
         )}
 
         {stacked ? (
@@ -196,13 +196,13 @@ export default function ExerciseScreen() {
             <View style={styles.legendItem}>
               <View style={[styles.swatch, { backgroundColor: colors.accent, borderColor: colors.accent }]} />
               <Txt variant="caption" color="textSecondary">
-                Sin ayuda
+                Unassisted
               </Txt>
             </View>
             <View style={styles.legendItem}>
               <View style={[styles.swatch, { backgroundColor: colors.accentSoft, borderColor: colors.accent }]} />
               <Txt variant="caption" color="textSecondary">
-                Con banda
+                With band
               </Txt>
             </View>
           </View>
@@ -226,23 +226,23 @@ export default function ExerciseScreen() {
       </Card>
 
       <Card>
-        <Txt variant="heading">Ajustes del ejercicio</Txt>
+        <Txt variant="heading">Exercise settings</Txt>
         <View style={styles.settingRow}>
-          <Txt>Descanso</Txt>
+          <Txt>Rest</Txt>
           <View style={styles.restControl}>
             <IconButton
               icon="remove"
-              label="Menos descanso"
+              label="Less rest"
               filled
               disabled={exercise.restSeconds <= 0}
               onPress={() => void write((db) => adjustExerciseRest(db, exercise.id, -30))}
             />
             <Txt variant="heading" tabular center style={styles.restValue}>
-              {exercise.restSeconds > 0 ? formatClock(exercise.restSeconds) : 'Sin descanso'}
+              {exercise.restSeconds > 0 ? formatClock(exercise.restSeconds) : 'No rest'}
             </Txt>
             <IconButton
               icon="add"
-              label="Más descanso"
+              label="More rest"
               filled
               disabled={exercise.restSeconds >= REST_SECONDS_MAX}
               onPress={() => void write((db) => adjustExerciseRest(db, exercise.id, 30))}
@@ -252,9 +252,9 @@ export default function ExerciseScreen() {
         {isStrength ? (
           <>
             <View style={styles.settingRow}>
-              <Txt>Usa peso</Txt>
+              <Txt>Uses weight</Txt>
               <Switch
-                accessibilityLabel="Usa peso"
+                accessibilityLabel="Uses weight"
                 value={exercise.usesWeight}
                 onValueChange={(usesWeight) => write((db) => updateExercise(db, exercise.id, { usesWeight }))}
                 trackColor={{ true: colors.accent, false: colors.border }}
@@ -262,9 +262,9 @@ export default function ExerciseScreen() {
               />
             </View>
             <View style={styles.settingRow}>
-              <Txt>Usa banda elástica</Txt>
+              <Txt>Uses resistance band</Txt>
               <Switch
-                accessibilityLabel="Usa banda elástica"
+                accessibilityLabel="Uses resistance band"
                 value={exercise.usesBand}
                 onValueChange={(usesBand) => write((db) => updateExercise(db, exercise.id, { usesBand }))}
                 trackColor={{ true: colors.accent, false: colors.border }}
@@ -277,7 +277,7 @@ export default function ExerciseScreen() {
 
       {recent.length > 0 ? (
         <View style={styles.recent}>
-          <Txt variant="heading">Sesiones recientes</Txt>
+          <Txt variant="heading">Recent workouts</Txt>
           <Card style={styles.list}>
             {recent.map((point, i) => (
               <Pressable

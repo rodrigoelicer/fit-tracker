@@ -91,7 +91,7 @@ Lo que en Expo Go se comporta distinto que en el APK (las dos cosas comprobadas 
 - El aviso de fin de descanso llega, pero puede retrasarse hasta un par de minutos: Expo Go no
   tiene el permiso de alarmas exactas. En el APK se programa como alarma exacta y llegó con menos
   de una décima de segundo de atraso, también con la pantalla bloqueada.
-- No se puede crear el canal de notificaciones propio ("Descanso"); el aviso sale por el canal por
+- No se puede crear el canal de notificaciones propio ("Rest"); el aviso sale por el canal por
   defecto. En el APK el canal existe.
 - Tocar la notificación no trae la app al frente. En el APK sí.
 
@@ -106,8 +106,8 @@ npm run web         # versión web, solo para revisar pantallas en el navegador
 
 ## Cómo está organizado
 
-- `src/app/`: pantallas (Expo Router). `(tabs)/` son las tres pestañas: Entrenar, Historial y
-  Progreso.
+- `src/app/`: pantallas (Expo Router). `(tabs)/` son las tres pestañas: Train, History y
+  Progress. Todo el texto de la app está en inglés.
 - `src/db/`: esquema, acceso a datos, sesión en curso, estadísticas y respaldo. Depende solo de la
   interfaz `Db` (`database.ts`), por eso se prueba en Node con `node:sqlite`.
 - `src/domain/`: lógica sin pantallas: catálogo de ejercicios, archivo de importación, lector de
@@ -117,12 +117,12 @@ npm run web         # versión web, solo para revisar pantallas en el navegador
 
 ## Datos
 
-Todo queda en el teléfono. Desde Ajustes se puede exportar un respaldo en JSON, restaurarlo, e
+Todo queda en el teléfono. Desde Settings se puede exportar un respaldo en JSON, restaurarlo, e
 importar entrenamientos desde un archivo.
 
 ### Importar entrenamientos desde un archivo
 
-Ajustes → Importar desde un archivo. Antes de guardar muestra qué trae el archivo, y omite las
+Settings → Import from a file. Antes de guardar muestra qué trae el archivo, y omite las
 fechas que ya tienen una sesión en la app. El archivo se valida completo: si algo no calza no se
 importa nada y se listan todos los problemas con su ubicación.
 
@@ -137,7 +137,7 @@ importa nada y se listan todos los problemas con su ubicación.
       "exercises": [
         { "name": "Biceps", "sets": [{ "weightKg": 10, "reps": 10 }, { "weightKg": 10, "reps": 8 }] },
         { "name": "Pull ups", "sets": [{ "reps": 9, "bandReps": 1 }] },
-        { "name": "Trote", "label": "cerro", "sets": [{ "distanceKm": 5, "durationS": 1500 }] }
+        { "name": "Running", "label": "cerro", "sets": [{ "distanceKm": 5, "durationS": 1500 }] }
       ]
     },
     { "date": "2026-08-30", "title": "Gym - legs", "exercises": [] }
@@ -150,15 +150,17 @@ importa nada y se listan todos los problemas con su ubicación.
   (lista de textos). Puede ir sin ejercicios si tiene `title` o `notes`.
 - **Ejercicio**: `name` y `sets`; opcionales `label`, un texto libre para esa sesión, y
   `difficulty`, la dificultad percibida (más de 0 y hasta 10, admite decimales). Valen los
-  nombres y alias del catálogo ("Triceps" es "Triceps overhead"). Un nombre que no exista se crea.
+  nombres y alias del catálogo ("Triceps" es "Triceps overhead"); los nombres anteriores en
+  español siguen valiendo como alias ("Trote" es "Running", "Bici" es "Indoor cycling"). Un nombre
+  que no exista se crea.
 - **Serie**: al menos uno de `weightKg` (peso por mancuerna; en ejercicios con el peso del cuerpo,
   como pull ups, es el peso agregado), `reps`, `bandReps` (repeticiones con banda; las dos pueden
   terminar en .5), `durationS` (segundos) y `distanceKm`.
 - **Notas sueltas** (`dayNotes`): `date` y `text`, para días sin sesión.
 - **Definiciones** (`exerciseDefinitions`, opcional, antes de `workouts`): cómo crear los ejercicios
   que todavía no existen, por ejemplo
-  `{ "name": "Plank", "kind": "timed", "category": "calistenia" }`. `kind` es `strength`, `timed`
-  o `cardio`; `category` es `fuerza`, `calistenia` o `cardio`; opcionales `usesWeight` (el peso es
+  `{ "name": "Plank", "kind": "timed", "category": "calisthenics" }`. `kind` es `strength`, `timed`
+  o `cardio`; `category` es `strength`, `calisthenics` o `cardio`; opcionales `usesWeight` (el peso es
   la carga principal: mancuernas, barra, máquina), `usesBand` y `restSeconds`. Un ejercicio que ya
   existe no se modifica. Sin definición, el tipo se deduce de las series de la primera sesión que
   lo trae, y puede quedar mal.
@@ -170,4 +172,5 @@ importar las notas.
 ### Respaldo
 
 El respaldo es otra cosa: una copia completa de la base, que al restaurarse reemplaza todo lo que
-hay en la app. Sirve para cambiar de teléfono o reinstalar.
+hay en la app. Sirve para cambiar de teléfono o reinstalar. Un respaldo exportado antes de que los
+ejercicios pasaran al inglés se restaura con los nombres nuevos ("Trote" queda como "Running").

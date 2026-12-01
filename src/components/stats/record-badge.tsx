@@ -16,12 +16,12 @@ export function RecordBadge({ metric, compact }: RecordBadgeProps) {
   return (
     <View
       accessible
-      accessibilityLabel={`Récord: ${recordLabel(metric)}`}
+      accessibilityLabel={`Record: ${recordLabel(metric)}`}
       style={styles.badge}>
       <Icon name="emoji_events" size={16} color="positive" />
       {compact ? null : (
         <Txt variant="caption" color="positive">
-          Récord
+          Record
         </Txt>
       )}
     </View>

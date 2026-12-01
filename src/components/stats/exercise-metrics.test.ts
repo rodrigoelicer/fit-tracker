@@ -42,14 +42,14 @@ describe('pull ups con peso agregado y medias reps', () => {
     const metrics = buildMetrics(pullUps, [plain, weighted]);
     expect(metrics.map((m) => m.key)).toEqual(['reps']);
     expect(metrics[0].items.map((i) => i.value)).toEqual([30, 26]);
-    expect(metrics[0].formatValue(weighted)).toBe('24.5 sin ayuda · 1.5 con banda');
+    expect(metrics[0].formatValue(weighted)).toBe('24.5 unassisted · 1.5 with band');
     const colors = { accent: 'a', accentSoft: 'b' };
     expect(repSegments(weighted, colors, true).map((s) => s.value)).toEqual([24.5, 1.5]);
   });
 
   it('la sesión reciente menciona el peso agregado sin cambiar las reps', () => {
     expect(describeSession(pullUps, plain)).toBe('30 reps');
-    expect(describeSession(pullUps, weighted)).toBe('24.5 reps + 1.5 con banda · +10 kg máx');
+    expect(describeSession(pullUps, weighted)).toBe('24.5 reps + 1.5 with band · +10 kg max');
     expect(describeSession(pullUps, point({ reps: 10.5, topWeightKg: 0 }))).toBe('10.5 reps');
   });
 
@@ -57,6 +57,6 @@ describe('pull ups con peso agregado y medias reps', () => {
     const biceps: Exercise = { ...pullUps, name: 'Biceps', category: 'fuerza', usesWeight: true, usesBand: false };
     const p = point({ reps: 30, topWeightKg: 10, volumeKg: 300 });
     expect(buildMetrics(biceps, [p]).map((m) => m.key)).toEqual(['weight', 'volume']);
-    expect(describeSession(biceps, p)).toBe('10 kg máx · 300 kg de volumen');
+    expect(describeSession(biceps, p)).toBe('10 kg max · 300 kg volume');
   });
 });

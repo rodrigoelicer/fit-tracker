@@ -11,9 +11,9 @@ import type { Exercise, ExerciseKind, SetRow, SetValues } from '@/db/types';
 import { allowsAddedWeight, canComplete, toHalfReps, valuesToSave } from './session-logic';
 
 const MISSING_VALUE: Record<ExerciseKind, string> = {
-  strength: 'Anota las repeticiones antes de marcarla como hecha.',
-  timed: 'Anota los segundos antes de marcarla como hecha.',
-  cardio: 'Anota la distancia o el tiempo antes de marcarla como hecha.',
+  strength: 'Enter the reps before marking it done.',
+  timed: 'Enter the seconds before marking it done.',
+  cardio: 'Enter the distance or the time before marking it done.',
 };
 
 export interface SetEditorProps {
@@ -82,7 +82,7 @@ export function SetEditor({
   const pressDone = () => {
     const values = valuesToSave(exercise, latest.current);
     if (!canComplete(exercise.kind, values)) {
-      notify('Falta anotar la serie', MISSING_VALUE[exercise.kind]);
+      notify('The set is incomplete', MISSING_VALUE[exercise.kind]);
       return;
     }
     Keyboard.dismiss();
@@ -105,7 +105,7 @@ export function SetEditor({
   // segundo toque rápido no cae sobre "Quitar", ni al cerrar sobre "Hecho".
   const addedWeightField = !addedWeight ? null : weightField === 'closed' ? (
     <Button
-      title="Agregar peso"
+      title="Add weight"
       icon="add"
       variant="ghost"
       onPress={() => setWeightField('opening')}
@@ -115,18 +115,18 @@ export function SetEditor({
     <View>
       <View style={styles.weightHeader}>
         <Txt variant="label" color="textSecondary">
-          Peso agregado
+          Added weight
         </Txt>
         <IconButton
           icon="close"
-          label="Quitar peso agregado"
+          label="Remove added weight"
           color="textSecondary"
           onPress={removeWeight}
         />
       </View>
       <View style={styles.field}>
         <Stepper
-          label="Peso agregado"
+          label="Added weight"
           value={draft.weightKg ?? null}
           onChange={(value) => update({ weightKg: value })}
           // Vacío = sin peso agregado.
@@ -150,9 +150,9 @@ export function SetEditor({
       style={[styles.editor, { borderColor: colors.accent, backgroundColor: colors.surface }]}>
       <View style={styles.header}>
         <Txt variant="label" color="accent">
-          {correcting ? `Corregir serie ${number}` : `Serie ${number}`}
+          {correcting ? `Edit set ${number}` : `Set ${number}`}
         </Txt>
-        <Button title="Quitar serie" variant="danger" icon="delete" onPress={onDelete} />
+        <Button title="Remove set" variant="danger" icon="delete" onPress={onDelete} />
       </View>
 
       {exercise.kind === 'strength' ? (
@@ -160,7 +160,7 @@ export function SetEditor({
           {exercise.usesWeight ? (
             <View style={styles.field}>
               <Stepper
-                label="Peso"
+                label="Weight"
                 value={draft.weightKg ?? null}
                 onChange={(value) => update({ weightKg: value })}
                 // Vacío = peso corporal.
@@ -175,7 +175,7 @@ export function SetEditor({
           {/* Admite medias (10.5, de una sesión anterior o escrita); + y − van de a una entera. */}
           <View style={styles.field}>
             <Stepper
-              label="Repeticiones"
+              label="Reps"
               value={draft.reps ?? null}
               onChange={(value) => update({ reps: toHalfReps(value) })}
               step={1}
@@ -188,14 +188,14 @@ export function SetEditor({
           {exercise.usesBand ? (
             <View style={styles.field}>
               <Stepper
-                label="Repeticiones con banda"
+                label="Reps with band"
                 value={draft.bandReps ?? null}
                 onChange={(value) => update({ bandReps: toHalfReps(value) })}
                 onClear={() => update({ bandReps: null })}
                 step={1}
                 snapToStep
                 max={1000}
-                unit="con banda"
+                unit="with band"
                 size="md"
               />
             </View>
@@ -208,7 +208,7 @@ export function SetEditor({
         <>
           <View style={styles.field}>
             <Stepper
-              label="Segundos"
+              label="Seconds"
               value={duration}
               onChange={(value) => update({ durationS: Math.round(value) })}
               step={5}
@@ -225,7 +225,7 @@ export function SetEditor({
         <>
           <View style={styles.field}>
             <Stepper
-              label="Distancia"
+              label="Distance"
               value={draft.distanceKm ?? null}
               onChange={(value) => update({ distanceKm: value })}
               onClear={() => update({ distanceKm: null })}
@@ -237,7 +237,7 @@ export function SetEditor({
           </View>
           <View style={styles.field}>
             <Stepper
-              label="Minutos"
+              label="Minutes"
               value={minutes}
               onChange={setMinutes}
               step={1}
@@ -248,7 +248,7 @@ export function SetEditor({
           </View>
           <View style={styles.field}>
             <Stepper
-              label="Segundos"
+              label="Seconds"
               value={seconds}
               onChange={setSeconds}
               step={1}
@@ -263,7 +263,7 @@ export function SetEditor({
       {correcting ? (
         <View style={styles.actions}>
           <Button
-            title="Cancelar"
+            title="Cancel"
             variant="secondary"
             size="lg"
             disabled={busy}
@@ -271,7 +271,7 @@ export function SetEditor({
             style={styles.action}
           />
           <Button
-            title="Guardar"
+            title="Save"
             icon="check"
             size="lg"
             loading={busy}
@@ -280,7 +280,7 @@ export function SetEditor({
           />
         </View>
       ) : (
-        <Button title="Hecho" icon="check" size="lg" loading={busy} onPress={pressDone} />
+        <Button title="Done" icon="check" size="lg" loading={busy} onPress={pressDone} />
       )}
     </View>
   );

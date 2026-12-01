@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { formatMonthShort } from './month-label';
 import { dayNumber, linearScale, monthTicks, nearestIndex, niceTicks } from './scale';
 
 describe('niceTicks', () => {
@@ -41,5 +42,8 @@ describe('helpers', () => {
   it('monthTicks evita encimes', () => {
     const ticks = monthTicks(['2026-08-30', '2026-09-01', '2026-09-10', '2026-10-01'], [0, 10, 50, 100], 30);
     expect(ticks.map((t) => t.month)).toEqual(['2026-08', '2026-10']);
+  });
+  it('las marcas de mes van en inglés', () => {
+    expect(['2026-08', '2026-09', '2027-01'].map(formatMonthShort)).toEqual(['Aug', 'Sep', 'Jan']);
   });
 });

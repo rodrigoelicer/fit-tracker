@@ -12,6 +12,7 @@ import {
   listWorkoutDetails,
   setSetting,
 } from './repo';
+import { RENAMED_EXERCISES } from './schema';
 import { createMigratedTestDb } from './testing';
 import type { Db } from './database';
 
@@ -75,11 +76,11 @@ describe('respaldo', () => {
     await seed(db, '2026-11-20');
     const before = await snapshot(db);
     expect(() => parseBackup('no es json')).toThrow(/JSON/);
-    expect(() => parseBackup('[]')).toThrow(/respaldo válido/);
-    expect(() => parseBackup(JSON.stringify({ app: 'otra' }))).toThrow(/respaldo válido/);
+    expect(() => parseBackup('[]')).toThrow(/valid Fit Tracker backup/);
+    expect(() => parseBackup(JSON.stringify({ app: 'otra' }))).toThrow(/valid Fit Tracker backup/);
     const valid = await exportBackup(db);
-    expect(() => parseBackup(JSON.stringify({ ...valid, version: 2 }))).toThrow(/versión/);
-    expect(() => parseBackup(JSON.stringify({ ...valid, sets: 'x' }))).toThrow(/respaldo válido/);
+    expect(() => parseBackup(JSON.stringify({ ...valid, version: 2 }))).toThrow(/version/);
+    expect(() => parseBackup(JSON.stringify({ ...valid, sets: 'x' }))).toThrow(/valid Fit Tracker backup/);
     expect(await snapshot(db)).toEqual(before);
   });
 
@@ -137,6 +138,31 @@ describe('respaldo', () => {
       'SELECT typeof(difficulty) AS kind FROM workout_exercises',
     );
     expect(stored?.kind).toBe('null');
+  });
+
+  it('un respaldo con los nombres anteriores de los ejercicios queda con los nombres en inglés', async () => {
+    const source = await createMigratedTestDb();
+    const running = (await findExerciseByName(source, 'Running'))!;
+    const workoutId = await createWorkout(source, { date: '2026-11-20', finishedAt: '2026-11-20T12:00:00' });
+    const we = await addWorkoutExercise(source, workoutId, running.id, 'cerro');
+    await addSet(source, we, { distanceKm: 5, durationS: 1500 });
+    const backup = await exportBackup(source);
+    // Así venían los respaldos exportados antes de la migración 3: el catálogo en español.
+    const oldNames = new Map(RENAMED_EXERCISES.map(([oldName, newName]) => [newName, oldName]));
+    const old = {
+      ...backup,
+      exercises: backup.exercises.map((row) => ({
+        ...row,
+        name: oldNames.get(row.name as string) ?? row.name,
+      })),
+    };
+    expect(old.exercises.map((row) => row.name)).toContain('Trote');
+
+    const target = await createMigratedTestDb();
+    await restoreBackup(target, parseBackup(JSON.stringify(old)));
+    expect(await snapshot(target)).toEqual(await snapshot(source));
+    const [workout] = await listWorkoutDetails(target);
+    expect(workout.exercises[0]).toMatchObject({ label: 'cerro', exercise: { name: 'Running' } });
   });
 
   it('ignora claves desconocidas del archivo', async () => {

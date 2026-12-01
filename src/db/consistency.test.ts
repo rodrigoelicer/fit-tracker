@@ -68,8 +68,8 @@ describe('getConsistency (casos armados)', () => {
   it('en empate gana la categoría del primer ejercicio', async () => {
     const db = await createMigratedTestDb();
     await seed(db, [
-      { date: '2026-11-24', exercises: [['Trote', 1], ['Dead hang', 1]] },
-      { date: '2026-11-25', exercises: [['Dead hang', 1], ['Trote', 1]] },
+      { date: '2026-11-24', exercises: [['Running', 1], ['Dead hang', 1]] },
+      { date: '2026-11-25', exercises: [['Dead hang', 1], ['Running', 1]] },
     ]);
     const result = await getConsistency(db, TODAY, 2);
     expect(cell(result, '2026-11-24').category).toBe('cardio');
@@ -88,7 +88,7 @@ describe('getConsistency (casos armados)', () => {
     const db = await createMigratedTestDb();
     await seed(db, [
       { date: '2026-11-24', finished: false, exercises: [['Biceps', 0, 3]] },
-      { date: '2026-11-25', exercises: [['Biceps', 1, 0], ['Trote', 0, 4]] },
+      { date: '2026-11-25', exercises: [['Biceps', 1, 0], ['Running', 0, 4]] },
     ]);
     const result = await getConsistency(db, TODAY, 2);
     expect(cell(result, '2026-11-24')).toMatchObject({ category: null, workoutId: null });
@@ -97,7 +97,7 @@ describe('getConsistency (casos armados)', () => {
 
   it('una sesión en curso con una serie hecha cuenta', async () => {
     const db = await createMigratedTestDb();
-    await seed(db, [{ date: TODAY, finished: false, exercises: [['Trote', 1, 2]] }]);
+    await seed(db, [{ date: TODAY, finished: false, exercises: [['Running', 1, 2]] }]);
     const result = await getConsistency(db, TODAY, 2);
     expect(cell(result, TODAY)).toMatchObject({ category: 'cardio' });
   });

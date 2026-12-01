@@ -23,7 +23,7 @@ export function DayNoteRow({ note, onDelete }: { note: DayNote; onDelete: () => 
       </View>
       <IconButton
         icon="delete"
-        label="Borrar nota"
+        label="Delete note"
         color="textMuted"
         size={touchTarget}
         onPress={onDelete}

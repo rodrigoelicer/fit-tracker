@@ -255,11 +255,11 @@ describe('formato', () => {
     expect(formatRecordValue('duration', 60)).toBe('60 s');
     expect(formatRecordValue('distance', 5.5)).toBe('5.5 km');
     expect(formatRecordValue('pace', 342)).toBe('5:42 /km');
-    expect(recordLabel('weight')).toBe('Peso máximo');
-    expect(recordLabel('reps')).toBe('Mejor serie');
-    expect(recordLabel('duration')).toBe('Mejor tiempo');
-    expect(recordLabel('distance')).toBe('Más distancia');
-    expect(recordLabel('pace')).toBe('Mejor ritmo');
+    expect(recordLabel('weight')).toBe('Max weight');
+    expect(recordLabel('reps')).toBe('Best set');
+    expect(recordLabel('duration')).toBe('Best time');
+    expect(recordLabel('distance')).toBe('Longest distance');
+    expect(recordLabel('pace')).toBe('Best pace');
   });
 });
 
@@ -306,8 +306,8 @@ describe.skipIf(REAL_NOTES === null)('historial real importado', () => {
     ]);
   });
 
-  it('Trote: un récord de distancia y ninguno de ritmo', async () => {
-    const { brief } = await events(await importedDb(), 'Trote');
+  it('Running: un récord de distancia y ninguno de ritmo', async () => {
+    const { brief } = await events(await importedDb(), 'Running');
     expect(brief).toEqual([['2026-10-10', 'distance', 5.5, 5]]);
   });
 

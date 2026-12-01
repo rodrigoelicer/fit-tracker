@@ -36,7 +36,7 @@ export default function SettingsScreen() {
     try {
       await shareBackup(db);
     } catch (error) {
-      notify('No se pudo exportar el respaldo', message(error));
+      notify("Couldn't export the backup", message(error));
     } finally {
       setBusy(null);
     }
@@ -49,17 +49,17 @@ export default function SettingsScreen() {
       if (!backup) return;
       const exported = new Date(backup.exportedAt);
       const exportedText = Number.isNaN(exported.getTime())
-        ? 'fecha desconocida'
+        ? 'an unknown date'
         : formatDayLong(toIsoDate(exported));
       const active = await getActiveWorkout(db);
       const ok = await confirmAsync({
-        title: '¿Restaurar este respaldo?',
+        title: 'Restore this backup?',
         message:
-          `Se reemplazará TODO lo que hay ahora en la app por el contenido del archivo: ` +
-          `${backup.workouts.length} sesiones, exportado el ${exportedText}. ` +
-          `Lo que tienes ahora se perderá` +
-          (active ? ', incluida la sesión que tienes en curso.' : '.'),
-        confirmLabel: 'Reemplazar todo',
+          `EVERYTHING currently in the app will be replaced with the contents of the file: ` +
+          `${backup.workouts.length} workouts, exported on ${exportedText}. ` +
+          `What you have now will be lost` +
+          (active ? ', including the workout in progress.' : '.'),
+        confirmLabel: 'Replace everything',
         destructive: true,
       });
       if (!ok) return;
@@ -67,11 +67,11 @@ export default function SettingsScreen() {
       // El descanso que estuviera corriendo era de la sesión que se acaba de reemplazar.
       await stopRestTimer(db);
       notify(
-        'Respaldo restaurado',
-        `${result.workouts} sesiones, ${result.sets} series y ${result.exercises} ejercicios.`,
+        'Backup restored',
+        `${result.workouts} workouts, ${result.sets} sets and ${result.exercises} exercises.`,
       );
     } catch (error) {
-      notify('No se pudo restaurar el respaldo', message(error));
+      notify("Couldn't restore the backup", message(error));
     } finally {
       setBusy(null);
     }
@@ -84,30 +84,30 @@ export default function SettingsScreen() {
       <Card>
         <SettingsRow
           icon="upload_file"
-          title="Importar desde un archivo"
-          description="Trae tu historial desde un archivo JSON. Lo que ya está en la app no se toca."
+          title="Import from a file"
+          description="Bring in your history from a JSON file. Nothing already in the app is changed."
           onPress={() => router.push('/settings/import-file')}
         />
       </Card>
       <Card>
         <SettingsRow
           icon="ios_share"
-          title="Exportar respaldo"
-          description="Tus datos viven solo en este teléfono: guarda una copia (por ejemplo en Drive) de vez en cuando."
+          title="Export backup"
+          description="Your data lives only on this phone: save a copy (to Drive, for example) every now and then."
           busy={busy === 'export'}
           onPress={exportBackupFile}
         />
         <SettingsRow
           icon="restore"
-          title="Restaurar respaldo"
-          description="Reemplaza todo lo de la app por un archivo de respaldo."
+          title="Restore backup"
+          description="Replaces everything in the app with a backup file."
           busy={busy === 'restore'}
           onPress={restore}
         />
       </Card>
       <Txt variant="caption" color="textMuted" center style={styles.footer}>
-        {totals ? `${totals.workouts} sesiones · ${totals.exercises} ejercicios` : ' '}
-        {version ? `\nVersión ${version}` : ''}
+        {totals ? `${totals.workouts} workouts · ${totals.exercises} exercises` : ' '}
+        {version ? `\nVersion ${version}` : ''}
       </Txt>
     </Screen>
   );

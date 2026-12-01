@@ -32,15 +32,15 @@ export default function RootLayout() {
             contentStyle: { backgroundColor: colors.background },
           }}>
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-          <Stack.Screen name="session" options={{ title: 'Sesión' }} />
+          <Stack.Screen name="session" options={{ title: 'Workout' }} />
           <Stack.Screen
             name="exercise-picker"
-            options={{ title: 'Agregar ejercicio', presentation: 'modal' }}
+            options={{ title: 'Add exercise', presentation: 'modal' }}
           />
-          <Stack.Screen name="workout/[id]" options={{ title: 'Sesión' }} />
-          <Stack.Screen name="exercise/[id]" options={{ title: 'Ejercicio' }} />
-          <Stack.Screen name="settings/index" options={{ title: 'Ajustes' }} />
-          <Stack.Screen name="settings/import-file" options={{ title: 'Importar archivo' }} />
+          <Stack.Screen name="workout/[id]" options={{ title: 'Workout' }} />
+          <Stack.Screen name="exercise/[id]" options={{ title: 'Exercise' }} />
+          <Stack.Screen name="settings/index" options={{ title: 'Settings' }} />
+          <Stack.Screen name="settings/import-file" options={{ title: 'Import file' }} />
         </Stack>
       </SQLiteProvider>
       <StatusBar style="auto" />

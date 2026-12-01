@@ -20,7 +20,7 @@ import {
   updateExercise,
   updateSet,
 } from './repo';
-import { migrate, SCHEMA_VERSION } from './schema';
+import { migrate, RENAMED_EXERCISES, SCHEMA_VERSION } from './schema';
 import { createMigratedTestDb, createTestDb } from './testing';
 
 async function userVersion(db: Db): Promise<number> {
@@ -68,7 +68,7 @@ describe('esquema', () => {
     await addSet(db, we.lastInsertRowId, { weightKg: 10, reps: 8.5 });
     await addDayNote(db, '2026-11-21', 'Descanso');
 
-    await migrate(db);
+    await migrate(db, 2);
     expect(await userVersion(db)).toBe(2);
     expect(await columns()).toContain('difficulty');
 
@@ -94,6 +94,118 @@ describe('esquema', () => {
       [we.lastInsertRowId, null],
       [rated, 8.5],
     ]);
+  });
+
+  it('lleva una base de la versión 2 a la 3: renombra los ejercicios o junta los repetidos', async () => {
+    const db = createTestDb();
+    await migrate(db, 2);
+    expect(await userVersion(db)).toBe(2);
+
+    // Así sembraba el catálogo la app con el esquema 2: estos cinco con el nombre en español.
+    for (const [oldName, newName] of [
+      ['Remo con mancuerna', 'Dumbbell row'],
+      ['Press de hombro', 'Shoulder press'],
+      ['Sentadilla', 'Squats'],
+      ['Trote', 'Running'],
+      ['Bici', 'Indoor cycling'],
+    ]) {
+      const { changes } = await db.runAsync('UPDATE exercises SET name = ? WHERE name = ?', [oldName, newName]);
+      expect(changes).toBe(1);
+    }
+    // Ejercicios que crearon importaciones anteriores. De Bici y Barra abs ya existía también el
+    // nombre nuevo (en otra capitalización), así que se juntan.
+    const created = async (name: string, kind: 'strength' | 'cardio' = 'strength') =>
+      (await createExercise(db, { name, kind, category: kind === 'cardio' ? 'cardio' : 'fuerza', usesWeight: kind === 'strength' })).id;
+    const lunges = await created('Estocadas');
+    const deadlift = await created('peso muerto RUMANO');
+    const indoorCycling = await created('indoor cycling', 'cardio');
+    const barAbs = await created('Barra abs');
+    const hangingLegRaises = await created('Hanging leg raises');
+    const plank = await created('Plank');
+    const id = async (name: string) => (await findExerciseByName(db, name))!.id;
+    const trote = await id('Trote');
+    const bici = await id('Bici');
+    const sentadilla = await id('Sentadilla');
+
+    const sessions: [string, number, number][] = [
+      ['2026-11-02', trote, 5],
+      ['2026-11-03', bici, 20],
+      ['2026-11-04', indoorCycling, 25],
+      ['2026-11-05', sentadilla, 10],
+      ['2026-11-06', lunges, 12],
+      ['2026-11-07', deadlift, 8],
+      ['2026-11-08', barAbs, 15],
+      ['2026-11-09', hangingLegRaises, 9],
+      ['2026-11-10', plank, 60],
+    ];
+    const workoutIds: number[] = [];
+    for (const [date, exerciseId, value] of sessions) {
+      const workoutId = await createWorkout(db, { date, title: 'Casa', note: 'nota', finishedAt: `${date}T12:00:00` });
+      const we = await addWorkoutExercise(db, workoutId, exerciseId, 'etiqueta', 7);
+      await addSet(db, we, { reps: value, weightKg: 10 });
+      await addSet(db, we, { reps: value + 1 }, { done: false });
+      workoutIds.push(workoutId);
+    }
+    await addDayNote(db, '2026-11-11', 'Sore knee');
+    await setSetting(db, 'theme', 'dark');
+    const counts = async () =>
+      db.getFirstAsync<{ workouts: number; entries: number; sets: number }>(
+        `SELECT (SELECT COUNT(*) FROM workouts) AS workouts, (SELECT COUNT(*) FROM workout_exercises) AS entries,
+                (SELECT COUNT(*) FROM sets) AS sets`,
+      );
+    const before = await counts();
+    expect(await listExercises(db)).toHaveLength(20);
+
+    await migrate(db);
+    expect(await userVersion(db)).toBe(3);
+
+    const names = (await listExercises(db)).map((e) => e.name);
+    expect(names).toHaveLength(18);
+    for (const [oldName] of RENAMED_EXERCISES) expect(await findExerciseByName(db, oldName)).toBeNull();
+    expect(names).toEqual(
+      expect.arrayContaining([
+        'Dumbbell row', 'Shoulder press', 'Squats', 'Running', 'indoor cycling', 'Lunges',
+        'Romanian deadlift', 'Hanging leg raises', 'Plank',
+      ]),
+    );
+    // Renombrar conserva el id; juntar deja el del nombre nuevo.
+    expect(await id('Running')).toBe(trote);
+    expect(await id('Squats')).toBe(sentadilla);
+    expect(await id('Lunges')).toBe(lunges);
+    expect(await id('Romanian deadlift')).toBe(deadlift);
+    expect(await id('Indoor cycling')).toBe(indoorCycling);
+    expect(await id('Hanging leg raises')).toBe(hangingLegRaises);
+    // Los datos de las otras columnas no cambian.
+    expect(await findExerciseByName(db, 'Running')).toMatchObject({ kind: 'cardio', category: 'cardio', restSeconds: 0 });
+
+    expect(await counts()).toEqual(before);
+    const exerciseOf = async (workoutId: number) => (await getWorkoutDetail(db, workoutId))!.exercises[0];
+    const expected = ['Running', 'indoor cycling', 'indoor cycling', 'Squats', 'Lunges', 'Romanian deadlift', 'Hanging leg raises', 'Hanging leg raises', 'Plank'];
+    for (const [index, workoutId] of workoutIds.entries()) {
+      const entry = await exerciseOf(workoutId);
+      const value = sessions[index][2];
+      expect(entry).toMatchObject({ label: 'etiqueta', difficulty: 7, exercise: { name: expected[index] } });
+      expect(entry.sets.map((s) => [s.weightKg, s.reps, s.done])).toEqual([
+        [10, value, true],
+        [null, value + 1, false],
+      ]);
+    }
+    expect(await getWorkoutDetail(db, workoutIds[0])).toMatchObject({ title: 'Casa', note: 'nota' });
+    expect(await listDayNotes(db)).toMatchObject([{ date: '2026-11-11', text: 'Sore knee' }]);
+    expect(await getSetting(db, 'theme')).toBe('dark');
+
+    // Ya migrada, volver a abrirla no cambia nada.
+    await migrate(db);
+    expect((await listExercises(db)).map((e) => e.name)).toEqual(names);
+  });
+
+  it('una base nueva siembra el catálogo directamente en inglés', async () => {
+    const db = await createMigratedTestDb();
+    const names = (await listExercises(db)).map((e) => e.name);
+    expect(names).toEqual(
+      expect.arrayContaining(['Dumbbell row', 'Shoulder press', 'Squats', 'Running', 'Indoor cycling']),
+    );
+    for (const [oldName] of RENAMED_EXERCISES) expect(names).not.toContain(oldName);
   });
 });
 
@@ -163,12 +275,12 @@ describe('repo', () => {
 
   it('filtra por fechas, deja fuera la sesión en curso y borra en cascada', async () => {
     const db = await createMigratedTestDb();
-    const trote = (await findExerciseByName(db, 'Trote'))!;
+    const running = (await findExerciseByName(db, 'Running'))!;
     const october = await createWorkout(db, { date: '2026-10-14', finishedAt: '2026-10-14' });
     const november = await createWorkout(db, { date: '2026-11-04', finishedAt: '2026-11-04' });
     const inProgress = await createWorkout(db, { date: '2026-11-29', startedAt: 'x' });
     for (const id of [october, november, inProgress]) {
-      const we = await addWorkoutExercise(db, id, trote.id);
+      const we = await addWorkoutExercise(db, id, running.id);
       await addSet(db, we, { distanceKm: 5 });
     }
 

@@ -18,7 +18,7 @@ import {
 } from './repo';
 import type { SetValues, WorkoutDetail } from './types';
 
-const ACTIVE_ERROR = 'Ya hay una sesión en curso';
+const ACTIVE_ERROR = 'A workout is already in progress';
 
 async function activeWorkoutId(db: Db): Promise<number | null> {
   const row = await db.getFirstAsync<{ id: number }>(

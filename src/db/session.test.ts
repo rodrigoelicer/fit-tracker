@@ -118,8 +118,8 @@ describe('startWorkout', () => {
     const db = await createMigratedTestDb();
     const source = await createWorkout(db, { date: '2026-11-10', title: 'Brazos', finishedAt: 'x' });
     const biceps = await ex(db, 'Biceps');
-    const trote = await ex(db, 'Trote');
-    const we1 = await addWorkoutExercise(db, source, trote.id, 'Maratón');
+    const running = await ex(db, 'Running');
+    const we1 = await addWorkoutExercise(db, source, running.id, 'Maratón');
     await addSet(db, we1, { distanceKm: 5 });
     const we2 = await addWorkoutExercise(db, source, biceps.id);
     await addSet(db, we2, { weightKg: 9, reps: 10 });
@@ -129,7 +129,7 @@ describe('startWorkout', () => {
     expect(detail.title).toBe('Brazos');
     expect(detail.date).toBe('2026-11-12');
     expect(detail.exercises.map((e) => [e.exercise.name, e.label])).toEqual([
-      ['Trote', null],
+      ['Running', null],
       ['Biceps', null],
     ]);
     expect(detail.exercises[0].sets[0]).toMatchObject({ distanceKm: 5, done: false });
@@ -138,7 +138,7 @@ describe('startWorkout', () => {
   it('falla si ya hay una sesión en curso', async () => {
     const db = await createMigratedTestDb();
     await startWorkout(db, { now: NOW });
-    await expect(startWorkout(db, { now: NOW })).rejects.toThrow('Ya hay una sesión en curso');
+    await expect(startWorkout(db, { now: NOW })).rejects.toThrow('A workout is already in progress');
   });
 });
 
@@ -173,7 +173,7 @@ describe('lastPerformedSets', () => {
 
     const before = await lastPerformedSets(db, biceps.id, latest);
     expect(before[0].weightKg).toBe(8);
-    expect(await lastPerformedSets(db, (await ex(db, 'Trote')).id)).toEqual([]);
+    expect(await lastPerformedSets(db, (await ex(db, 'Running')).id)).toEqual([]);
   });
 });
 
@@ -202,11 +202,11 @@ describe('series de la sesión', () => {
   it('addExerciseToWorkout y addPlannedSet sin series previas dejan una serie vacía', async () => {
     const db = await createMigratedTestDb();
     const id = await startWorkout(db, { now: NOW });
-    const we = await addExerciseToWorkout(db, id, (await ex(db, 'Sentadilla')).id);
+    const we = await addExerciseToWorkout(db, id, (await ex(db, 'Squats')).id);
     const detail = (await getWorkoutDetail(db, id))!;
     expect(detail.exercises[0].id).toBe(we);
     expect(detail.exercises[0].sets).toHaveLength(1);
-    const empty = await addWorkoutExercise(db, id, (await ex(db, 'Bici')).id);
+    const empty = await addWorkoutExercise(db, id, (await ex(db, 'Indoor cycling')).id);
     const setId = await addPlannedSet(db, empty);
     const after = (await getWorkoutDetail(db, id))!;
     expect(after.exercises[1].sets).toMatchObject([{ id: setId, done: false, weightKg: null }]);
@@ -256,7 +256,7 @@ describe('reopenWorkout', () => {
     await reopenWorkout(db, past); // ella misma está activa: no falla
 
     const other = await pastWorkout(db, '2026-11-02', ['Biceps']);
-    await expect(reopenWorkout(db, other)).rejects.toThrow('Ya hay una sesión en curso');
+    await expect(reopenWorkout(db, other)).rejects.toThrow('A workout is already in progress');
   });
 });
 
@@ -265,9 +265,9 @@ describe('listRoutines', () => {
     const db = await createMigratedTestDb();
     await pastWorkout(db, '2026-11-01', ['Biceps', 'Pull ups'], { title: 'Brazos' });
     const latest = await pastWorkout(db, '2026-11-15', ['Pull ups', 'Biceps'], { title: 'Brazos y espalda' });
-    await pastWorkout(db, '2026-11-10', ['Sentadilla']);
+    await pastWorkout(db, '2026-11-10', ['Squats']);
     await createWorkout(db, { date: '2026-11-20', finishedAt: 'x' }); // sin ejercicios
-    await startWorkout(db, { exerciseIds: [(await ex(db, 'Trote')).id], now: NOW }); // en curso
+    await startWorkout(db, { exerciseIds: [(await ex(db, 'Running')).id], now: NOW }); // en curso
 
     const routines = await listRoutines(db);
     expect(routines).toHaveLength(2);
@@ -282,7 +282,7 @@ describe('listRoutines', () => {
       lastDate: '2026-11-15',
       timesDone: 2,
     });
-    expect(routines[1]).toMatchObject({ exerciseNames: ['Sentadilla'], timesDone: 1 });
+    expect(routines[1]).toMatchObject({ exerciseNames: ['Squats'], timesDone: 1 });
     expect(await listRoutines(db, 1)).toHaveLength(1);
   });
 });

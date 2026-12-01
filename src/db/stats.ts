@@ -146,13 +146,13 @@ export async function getMonthComparison(
   const prev = await totalsForRange(db, previous);
 
   const lines: ComparisonLine[] = [
-    { key: 'days', label: 'Días entrenados', unit: 'días', current: cur.days, previous: prev.days },
+    { key: 'days', label: 'Days trained', unit: 'días', current: cur.days, previous: prev.days },
   ];
 
   if (cur.volume > 0 || prev.volume > 0) {
     lines.push({
       key: 'volume',
-      label: 'Volumen con peso',
+      label: 'Volume lifted',
       unit: 'kg',
       current: round2(cur.volume),
       previous: round2(prev.volume),
@@ -173,10 +173,11 @@ export async function getMonthComparison(
     }))
     .sort((a, b) => b.workouts - a.workouts || byName(a.exercise, b.exercise))
     .slice(0, 2);
+  // Con banda o sin ella, la línea suma solo las repeticiones sin ayuda.
   for (const { exercise } of bodyweight) {
     lines.push({
       key: `reps:${exercise.id}`,
-      label: exercise.usesBand ? `${exercise.name} sin banda` : exercise.name,
+      label: exercise.name,
       unit: 'reps',
       current: get(cur, exercise.id)?.reps ?? 0,
       previous: get(prev, exercise.id)?.reps ?? 0,

@@ -20,9 +20,9 @@ import { formatDayShort } from '@/domain/dates';
 type NewExerciseType = Omit<NewExercise, 'name' | 'restSeconds'>;
 
 const NEW_TYPES: { title: string; input: NewExerciseType }[] = [
-  { title: 'Con peso', input: { kind: 'strength', category: 'fuerza', usesWeight: true } },
-  { title: 'Peso corporal', input: { kind: 'strength', category: 'calistenia', usesWeight: false } },
-  { title: 'Por tiempo', input: { kind: 'timed', category: 'calistenia' } },
+  { title: 'Weighted', input: { kind: 'strength', category: 'fuerza', usesWeight: true } },
+  { title: 'Bodyweight', input: { kind: 'strength', category: 'calistenia', usesWeight: false } },
+  { title: 'Timed', input: { kind: 'timed', category: 'calistenia' } },
   { title: 'Cardio', input: { kind: 'cardio', category: 'cardio' } },
 ];
 
@@ -33,8 +33,8 @@ async function loadPicker(db: Db, workoutId: number) {
 }
 
 function summaryCaption(summary: ExerciseSummary): string {
-  if (!summary.lastDate) return 'Sin historial';
-  return `${plural(summary.sessions, 'sesión', 'sesiones')} · última ${formatDayShort(summary.lastDate)}`;
+  if (!summary.lastDate) return 'No history';
+  return `${plural(summary.sessions, 'workout', 'workouts')} · last ${formatDayShort(summary.lastDate)}`;
 }
 
 /** Primera letra en mayúscula, como escribe los nombres en sus notas. */
@@ -79,7 +79,7 @@ export default function ExercisePickerScreen() {
   };
 
   const add = (exerciseId: number) =>
-    run((db) => addExerciseToWorkout(db, workoutId, exerciseId), 'No se pudo agregar el ejercicio');
+    run((db) => addExerciseToWorkout(db, workoutId, exerciseId), "Couldn't add the exercise");
 
   const create = (type: NewExerciseType) =>
     run(async (db) => {
@@ -89,12 +89,12 @@ export default function ExercisePickerScreen() {
         restSeconds: defaultRestSeconds(type.kind),
       });
       await addExerciseToWorkout(db, workoutId, exercise.id);
-    }, 'No se pudo crear el ejercicio');
+    }, "Couldn't create the exercise");
 
   if (!Number.isFinite(workoutId)) {
     return (
       <Screen>
-        <Txt color="textSecondary">No hay una sesión a la que agregar ejercicios.</Txt>
+        <Txt color="textSecondary">There is no workout to add exercises to.</Txt>
       </Screen>
     );
   }
@@ -103,8 +103,8 @@ export default function ExercisePickerScreen() {
     <Screen>
       <TextInput
         autoFocus
-        accessibilityLabel="Buscar ejercicio"
-        placeholder="Buscar o crear ejercicio"
+        accessibilityLabel="Search exercises"
+        placeholder="Search or create an exercise"
         placeholderTextColor={colors.textMuted}
         value={query}
         onChangeText={(text) => {
@@ -139,7 +139,7 @@ export default function ExercisePickerScreen() {
                 <View style={styles.flex}>
                   <Txt variant="bodyStrong">{summary.exercise.name}</Txt>
                   <Txt variant="caption" color="textSecondary">
-                    {already ? 'Ya está en la sesión' : summaryCaption(summary)}
+                    {already ? 'Already in this workout' : summaryCaption(summary)}
                   </Txt>
                 </View>
                 {already ? <Icon name="check" size={20} color="textMuted" /> : null}
@@ -161,7 +161,7 @@ export default function ExercisePickerScreen() {
               ]}>
               <Icon name="add" size={22} color="accent" />
               <Txt variant="bodyStrong" color="accent" style={styles.flex}>
-                Crear «{newName}»
+                Create “{newName}”
               </Txt>
             </Pressable>
           ) : null}
@@ -169,7 +169,7 @@ export default function ExercisePickerScreen() {
           {canCreate && choosingType ? (
             <View style={styles.types}>
               <Txt variant="caption" color="textSecondary">
-                ¿Cómo se anota?
+                How do you log it?
               </Txt>
               {NEW_TYPES.map((type) => (
                 <Button
@@ -184,7 +184,7 @@ export default function ExercisePickerScreen() {
 
           {filtered.length === 0 && !canCreate ? (
             <View style={styles.row}>
-              <Txt color="textSecondary">No hay ejercicios todavía.</Txt>
+              <Txt color="textSecondary">No exercises yet.</Txt>
             </View>
           ) : null}
         </View>

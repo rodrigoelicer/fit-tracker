@@ -35,7 +35,7 @@ function Row({ event, onPress }: { event: RecordEvent; onPress: () => void }) {
           {formatRecordValue(event.metric, event.value)}
         </Txt>
         <Txt variant="caption" color="textMuted" tabular>
-          {`antes ${formatRecordValue(event.metric, event.previous)}`}
+          {`prev ${formatRecordValue(event.metric, event.previous)}`}
         </Txt>
       </View>
     </Pressable>
@@ -51,7 +51,7 @@ export function RecentRecords({ limit = 5 }: RecentRecordsProps) {
   const recent = events.slice(-limit).reverse();
   return (
     <Card>
-      <Txt variant="heading">Récords recientes</Txt>
+      <Txt variant="heading">Recent records</Txt>
       {recent.map((event) => (
         <Row
           key={`${event.workoutId}:${event.exerciseId}:${event.metric}`}

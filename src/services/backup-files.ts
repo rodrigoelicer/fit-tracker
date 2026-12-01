@@ -9,19 +9,19 @@ import { toIsoDate } from '@/domain/dates';
 
 /**
  * Escribe el respaldo en la carpeta de caché y abre el menú de compartir de Android (ahí puede
- * guardarlo en Drive). Lanza un Error con mensaje en español si no se pudo.
+ * guardarlo en Drive). Lanza un Error con un mensaje para el usuario si no se pudo.
  */
 export async function shareBackup(db: Db): Promise<void> {
   if (!(await Sharing.isAvailableAsync())) {
-    throw new Error('Compartir archivos no está disponible en este dispositivo.');
+    throw new Error('Sharing files is not available on this device.');
   }
   const now = new Date();
   const backup = await exportBackup(db, now);
-  const file = new File(Paths.cache, `fit-tracker-respaldo-${toIsoDate(now)}.json`);
+  const file = new File(Paths.cache, `fit-tracker-backup-${toIsoDate(now)}.json`);
   file.create({ overwrite: true });
   await file.write(JSON.stringify(backup));
   await Sharing.shareAsync(file.uri, {
-    dialogTitle: 'Guardar respaldo',
+    dialogTitle: 'Save backup',
     mimeType: 'application/json',
   });
 }

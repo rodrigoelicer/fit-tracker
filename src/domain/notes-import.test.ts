@@ -76,9 +76,11 @@ describe.skipIf(REAL_NOTES === null)('importar las notas reales', () => {
 
     const names = (await listExercises(db)).map((e) => e.name);
     expect(names).toHaveLength(19);
-    for (const alias of ['Hombro', 'Espalda', 'Triceps', 'Squats', 'Pulls ups', 'Dead hangs', 'City 10K 2026']) {
+    // Los alias y los nombres anteriores del catálogo quedan en el ejercicio con el nombre en inglés.
+    for (const alias of ['Hombro', 'Espalda', 'Triceps', 'Sentadilla', 'Trote', 'Bici', 'Pulls ups', 'Dead hangs', 'City 10K 2026']) {
       expect(names).not.toContain(alias);
     }
+    expect(names).toEqual(expect.arrayContaining(['Shoulder press', 'Dumbbell row', 'Squats', 'Running']));
     expect(await listDayNotes(db)).toMatchObject([{ date: '2026-08-10', text: 'Sore knee' }]);
   });
 
@@ -88,14 +90,14 @@ describe.skipIf(REAL_NOTES === null)('importar las notas reales', () => {
     expect(glute).toMatchObject({ kind: 'strength', category: 'fuerza', usesWeight: true, restSeconds: 150 });
   });
 
-  it('guarda el maratón como Trote con etiqueta y la sesión solo con título', async () => {
+  it('guarda el maratón como Running con etiqueta y la sesión solo con título', async () => {
     const db = await importFixture();
     const all = await listWorkoutDetails(db);
     expect(all.every((w) => w.source === 'import' && w.finishedAt !== null)).toBe(true);
 
     const marathon = all.find((w) => w.date === '2026-11-15');
     expect(marathon?.exercises).toHaveLength(1);
-    expect(marathon?.exercises[0]).toMatchObject({ label: 'City 10K 2026', exercise: { name: 'Trote' } });
+    expect(marathon?.exercises[0]).toMatchObject({ label: 'City 10K 2026', exercise: { name: 'Running' } });
     expect(marathon?.exercises[0].sets).toMatchObject([{ distanceKm: 5, done: true }]);
 
     const smart = all.find((w) => w.date === '2026-08-30');
@@ -107,7 +109,7 @@ describe.skipIf(REAL_NOTES === null)('importar las notas reales', () => {
     const db = await importFixture();
     const all = await listWorkoutDetails(db);
     const nov8 = all.find((w) => w.date === '2026-11-08');
-    expect(nov8?.exercises[0].exercise.name).toBe('Sentadilla');
+    expect(nov8?.exercises[0].exercise.name).toBe('Squats');
     expect(nov8?.exercises[0].label).toBeNull();
   });
 
@@ -132,7 +134,7 @@ describe.skipIf(REAL_NOTES === null)('importar las notas reales', () => {
     expect(s.volume).toBeCloseTo(6115.5);
     expect(await s.perExercise('Pull ups', 'reps')).toBe(77);
     expect(await s.perExercise('Pull ups', 'band_reps')).toBe(5);
-    expect(await s.perExercise('Trote', 'distance_km')).toBeCloseTo(21.4);
+    expect(await s.perExercise('Running', 'distance_km')).toBeCloseTo(21.4);
   });
 
   it('octubre: totales calculados a mano', async () => {
@@ -141,7 +143,7 @@ describe.skipIf(REAL_NOTES === null)('importar las notas reales', () => {
     expect(s.dates).toBe(16);
     expect(s.volume).toBeCloseTo(4882);
     expect(await s.perExercise('Pull ups', 'reps')).toBe(138);
-    expect(await s.perExercise('Trote', 'distance_km')).toBeCloseTo(18);
+    expect(await s.perExercise('Running', 'distance_km')).toBeCloseTo(18);
   });
 });
 

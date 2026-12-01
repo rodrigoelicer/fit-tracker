@@ -48,7 +48,7 @@ export interface WorkoutExercise {
   workoutId: number;
   exerciseId: number;
   position: number;
-  /** Nombre propio de esta aparición, por ejemplo "City 10K 2026" sobre el ejercicio Trote. */
+  /** Nombre propio de esta aparición, por ejemplo "City 10K 2026" sobre el ejercicio Running. */
   label: string | null;
   /** Dificultad percibida del ejercicio en esa sesión: más de 0 y hasta 10, admite decimales (8.5). */
   difficulty: number | null;

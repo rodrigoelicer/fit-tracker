@@ -16,8 +16,8 @@ import type { ExerciseCategory } from '@/db/types';
 import { formatDayShort, todayIso } from '@/domain/dates';
 
 const GROUPS: { category: ExerciseCategory; title: string }[] = [
-  { category: 'fuerza', title: 'Fuerza' },
-  { category: 'calistenia', title: 'Calistenia' },
+  { category: 'fuerza', title: 'Strength' },
+  { category: 'calistenia', title: 'Calisthenics' },
   { category: 'cardio', title: 'Cardio' },
 ];
 
@@ -32,14 +32,14 @@ export default function ProgressScreen() {
     router.push({ pathname: '/exercise/[id]', params: { id: String(summary.exercise.id) } });
 
   return (
-    <Screen title="Progreso">
+    <Screen title="Progress">
       <MonthCard month={month} onChangeMonth={setMonth} />
       <ConsistencyHeatmap />
       <RecentRecords />
-      <Txt variant="heading">Ejercicios</Txt>
+      <Txt variant="heading">Exercises</Txt>
       {data !== undefined && withHistory.length === 0 ? (
         <Txt color="textSecondary">
-          Todavía no hay ejercicios con historial. Cuando registres una sesión, aparecerá aquí.
+          No exercises with history yet. Once you log a workout, they will show up here.
         </Txt>
       ) : null}
       {GROUPS.map(({ category, title }) => {
@@ -64,8 +64,8 @@ export default function ProgressScreen() {
                   <View style={styles.itemText}>
                     <Txt variant="bodyStrong">{summary.exercise.name}</Txt>
                     <Txt variant="caption" color="textSecondary">
-                      {`${summary.sessions} ${summary.sessions === 1 ? 'sesión' : 'sesiones'}` +
-                        (summary.lastDate ? ` · última ${formatDayShort(summary.lastDate)}` : '')}
+                      {`${summary.sessions} ${summary.sessions === 1 ? 'workout' : 'workouts'}` +
+                        (summary.lastDate ? ` · last ${formatDayShort(summary.lastDate)}` : '')}
                     </Txt>
                   </View>
                   <Icon name="chevron_right" color="textMuted" />

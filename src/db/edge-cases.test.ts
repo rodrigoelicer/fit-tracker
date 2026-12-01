@@ -38,7 +38,7 @@ async function seedTwoYears(db: Db, lastDay: string): Promise<number> {
   const id = async (name: string) => (await findExerciseByName(db, name))!.id;
   const strength = [await id('Biceps'), await id('Hammer curls'), await id('Triceps overhead')];
   const calisthenics = [await id('Pull ups'), await id('Push ups')];
-  const run = await id('Trote');
+  const run = await id('Running');
   let workouts = 0;
   await db.withTransactionAsync(async () => {
     for (let back = 730; back >= 0; back--) {
@@ -128,7 +128,7 @@ describe('cambios de año', () => {
 
   it('el mapa de calor y la tarjeta cuentan bien alrededor del año nuevo', async () => {
     const db = await createMigratedTestDb();
-    const run = (await findExerciseByName(db, 'Trote'))!;
+    const run = (await findExerciseByName(db, 'Running'))!;
     for (const date of ['2026-12-28', '2026-12-31', '2027-01-01', '2027-01-03']) {
       const workoutId = await createWorkout(db, { date, finishedAt: `${date}T12:00:00` });
       await addSet(db, await addWorkoutExercise(db, workoutId, run.id), { distanceKm: 5 });

@@ -16,15 +16,15 @@ const LABEL_GAP = spacing.xs;
 const MAX_CELL = 28;
 const MONTH_ROW_HEIGHT = 18;
 const MONTH_LABEL_WIDTH = 28;
-const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 /** Etiquetas de fila: solo lunes, miércoles y viernes para que quede tranquilo. */
-const ROW_LABELS = ['L', '', 'X', '', 'V', '', ''];
+const ROW_LABELS = ['M', '', 'W', '', 'F', '', ''];
 
 const CATEGORY_LABEL: Record<DayCategory, string> = {
-  fuerza: 'Fuerza',
-  calistenia: 'Calistenia',
+  fuerza: 'Strength',
+  calistenia: 'Calisthenics',
   cardio: 'Cardio',
-  otro: 'Otro',
+  otro: 'Other',
 };
 
 function categoryColor(colors: ThemeColors, category: DayCategory): string {
@@ -68,7 +68,7 @@ function monthLabels(columns: WeekColumn[], step: number): { index: number; text
 }
 
 function describe(cell: DayCell): string {
-  return cell.category ? CATEGORY_LABEL[cell.category] : 'sin entrenamiento';
+  return cell.category ? CATEGORY_LABEL[cell.category] : 'no workout';
 }
 
 function defaultSelection(columns: WeekColumn[], today: string): string | null {
@@ -115,8 +115,8 @@ export function ConsistencyHeatmap({ weeks = 18 }: { weeks?: number }) {
 
   const subtitle = data
     ? [
-        `${data.averageDaysPerWeek} ${data.averageDaysPerWeek === 1 ? 'día' : 'días'} por semana`,
-        data.streakWeeks > 0 ? plural(data.streakWeeks, 'semana seguida', 'semanas seguidas') : null,
+        `${data.averageDaysPerWeek} ${data.averageDaysPerWeek === 1 ? 'day' : 'days'} per week`,
+        data.streakWeeks > 0 ? plural(data.streakWeeks, 'week in a row', 'weeks in a row') : null,
       ]
         .filter(Boolean)
         .join(' · ')
@@ -139,7 +139,7 @@ export function ConsistencyHeatmap({ weeks = 18 }: { weeks?: number }) {
     }
     const isSelected = day.date === selectedDate;
     const fill = day.category ? categoryColor(colors, day.category) : colors.surfaceAlt;
-    const label = `${formatDayLong(day.date)}, ${describe(day)}${day.note ? `. Nota: ${day.note}` : ''}`;
+    const label = `${formatDayLong(day.date)}, ${describe(day)}${day.note ? `. Note: ${day.note}` : ''}`;
     return (
       <Pressable
         key={day.date}
@@ -176,7 +176,7 @@ export function ConsistencyHeatmap({ weeks = 18 }: { weeks?: number }) {
 
   return (
     <Card>
-      <Txt variant="heading">Constancia</Txt>
+      <Txt variant="heading">Consistency</Txt>
       <Txt variant="caption" color="textSecondary">
         {subtitle}
       </Txt>
@@ -240,12 +240,12 @@ export function ConsistencyHeatmap({ weeks = 18 }: { weeks?: number }) {
               <Txt color="textSecondary">
                 {selected.category
                   ? `${CATEGORY_LABEL[selected.category]}${selected.summary ? ` · ${selected.summary}` : ''}`
-                  : 'Sin entrenamiento'}
+                  : 'No workout'}
               </Txt>
-              {selected.note ? <Txt color="textSecondary">{`Nota: ${selected.note}`}</Txt> : null}
+              {selected.note ? <Txt color="textSecondary">{`Note: ${selected.note}`}</Txt> : null}
               {selected.workoutId !== null ? (
                 <Button
-                  title="Ver sesión"
+                  title="View workout"
                   variant="ghost"
                   style={styles.open}
                   onPress={() =>

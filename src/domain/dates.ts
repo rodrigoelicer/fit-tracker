@@ -3,14 +3,14 @@
  * No se usa `toLocaleDateString`/`Intl`: no es confiable en el motor de JS del teléfono.
  */
 
-const DAYS_SHORT = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
-const DAYS_LONG = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+const DAYS_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const DAYS_LONG = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const MONTHS_SHORT = [
-  'ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic',
+  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
 ];
 const MONTHS_LONG = [
-  'enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio',
-  'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre',
+  'January', 'February', 'March', 'April', 'May', 'June',
+  'July', 'August', 'September', 'October', 'November', 'December',
 ];
 
 function pad(value: number, length = 2): string {
@@ -69,25 +69,24 @@ export function monthKey(iso: string): string {
   return iso.slice(0, 7);
 }
 
-/** "vie 27 nov" */
+/** "Fri 27 Nov" */
 export function formatDayShort(iso: string): string {
   const { month, day } = parts(iso);
   return `${DAYS_SHORT[parseIsoDate(iso).getDay()]} ${day} ${MONTHS_SHORT[month - 1]}`;
 }
 
-/** "viernes 27 de noviembre" */
+/** "Friday 27 November" */
 export function formatDayLong(iso: string): string {
   const { month, day } = parts(iso);
-  return `${DAYS_LONG[parseIsoDate(iso).getDay()]} ${day} de ${MONTHS_LONG[month - 1]}`;
+  return `${DAYS_LONG[parseIsoDate(iso).getDay()]} ${day} ${MONTHS_LONG[month - 1]}`;
 }
 
-/** "noviembre" */
+/** "November" */
 export function monthName(iso: string): string {
   return MONTHS_LONG[parts(iso).month - 1];
 }
 
-/** "Noviembre 2026" */
+/** "November 2026" */
 export function formatMonthYear(iso: string): string {
-  const name = monthName(iso);
-  return `${name.charAt(0).toUpperCase()}${name.slice(1)} ${parts(iso).year}`;
+  return `${monthName(iso)} ${parts(iso).year}`;
 }

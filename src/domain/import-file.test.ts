@@ -87,23 +87,23 @@ describe('parseImportFile', () => {
 
   it('rechaza lo que no es un archivo para importar, diciendo por qué', () => {
     expect(problemsOf('esto no es json')).toEqual([
-      'El archivo no se pudo leer: no es un JSON válido.',
+      "The file couldn't be read: it is not valid JSON.",
     ]);
-    expect(problemsOf('[]')[0]).toContain('no es de Fit Tracker');
+    expect(problemsOf('[]')[0]).toContain('not from Fit Tracker');
     expect(problemsOf(JSON.stringify({ app: 'fit-tracker', version: 1, workouts: [] }))[0]).toContain(
       '"type": "import"',
     );
     expect(
       problemsOf(JSON.stringify({ app: 'fit-tracker', type: 'import', version: 2, workouts: [] }))[0],
-    ).toContain('versión');
-    expect(problemsOf(file([]))).toEqual(['El archivo no trae sesiones ni notas.']);
+    ).toContain('version');
+    expect(problemsOf(file([]))).toEqual(['The file has no workouts or notes.']);
   });
 
   it('reconoce un respaldo y manda a restaurarlo', async () => {
     const db = await createMigratedTestDb();
     const backup = JSON.stringify(await exportBackup(db, new Date(2026, 10, 30)));
     expect(problemsOf(backup)).toEqual([
-      'Este archivo es un respaldo completo. Se restaura desde Ajustes → Restaurar respaldo.',
+      'This file is a full backup. Restore it from Settings → Restore backup.',
     ]);
   });
 
@@ -126,18 +126,18 @@ describe('parseImportFile', () => {
     );
 
     expect(problems).toEqual([
-      'Sesión 1: «date» debe ser una fecha real con formato AAAA-MM-DD, por ejemplo "2026-11-27"',
-      'Sesión 2 (2026-11-20): no se reconoce «titulo» (se aceptan: date, title, notes, exercises)',
-      'Sesión 2 (2026-11-20), ejercicio 1 (Pull ups): «difficulty» debe ser un número mayor que 0 y hasta 10',
-      'Sesión 2 (2026-11-20), ejercicio 1 (Pull ups), serie 1: «reps» debe ser un número entero o terminar en .5',
-      'Sesión 2 (2026-11-20), ejercicio 1 (Pull ups), serie 2: no se reconoce «weight» (se aceptan: weightKg, reps, bandReps, durationS, distanceKm)',
-      'Sesión 2 (2026-11-20), ejercicio 1 (Pull ups), serie 3: no trae ningún dato (se aceptan: weightKg, reps, bandReps, durationS, distanceKm)',
-      'Sesión 2 (2026-11-20), ejercicio 1 (Pull ups), serie 4: «reps» debe ser un número mayor o igual a 0',
-      'Sesión 2 (2026-11-20), ejercicio 1 (Pull ups), serie 5: «durationS» debe ser un número entero',
-      'Sesión 2 (2026-11-20), ejercicio 2: le falta «name», el nombre del ejercicio',
-      'Sesión 2 (2026-11-20), ejercicio 3 (Push ups): «sets» debe ser una lista con al menos una serie',
-      'Sesión 3 (2026-11-21): una sesión sin ejercicios necesita al menos «title» o «notes»',
-      'Sesión 4 (2026-11-22): «exercises» debe ser la lista de ejercicios',
+      'Workout 1: "date" must be a real date in YYYY-MM-DD format, for example "2026-11-27"',
+      'Workout 2 (2026-11-20): unknown field "titulo" (allowed: date, title, notes, exercises)',
+      'Workout 2 (2026-11-20), exercise 1 (Pull ups): "difficulty" must be a number above 0 and up to 10',
+      'Workout 2 (2026-11-20), exercise 1 (Pull ups), set 1: "reps" must be a whole number or end in .5',
+      'Workout 2 (2026-11-20), exercise 1 (Pull ups), set 2: unknown field "weight" (allowed: weightKg, reps, bandReps, durationS, distanceKm)',
+      'Workout 2 (2026-11-20), exercise 1 (Pull ups), set 3: has no values (allowed: weightKg, reps, bandReps, durationS, distanceKm)',
+      'Workout 2 (2026-11-20), exercise 1 (Pull ups), set 4: "reps" must be a number greater than or equal to 0',
+      'Workout 2 (2026-11-20), exercise 1 (Pull ups), set 5: "durationS" must be a whole number',
+      'Workout 2 (2026-11-20), exercise 2: is missing "name", the name of the exercise',
+      'Workout 2 (2026-11-20), exercise 3 (Push ups): "sets" must be a list with at least one set',
+      'Workout 3 (2026-11-21): a workout with no exercises needs at least "title" or "notes"',
+      'Workout 4 (2026-11-22): "exercises" must be the list of exercises',
     ]);
   });
 
@@ -221,7 +221,7 @@ describe.skipIf(REAL_NOTES === null)('archivo generado desde las notas', () => {
   });
 
   it('si se elige en Restaurar respaldo, se explica dónde va', () => {
-    expect(() => parseBackup(text)).toThrow('Ajustes → Importar desde un archivo');
+    expect(() => parseBackup(text)).toThrow('Settings → Import from a file');
   });
 
   it('volver a generarlo desde lo leído da el mismo archivo', () => {
@@ -283,8 +283,8 @@ describe('definiciones de ejercicios', () => {
       db,
       parseImportFile(
         plankFirstWeighted([
-          { name: 'Plank', kind: 'timed', category: 'calistenia' },
-          { name: 'bench press', kind: 'strength', category: 'fuerza', usesWeight: true, restSeconds: 180 },
+          { name: 'Plank', kind: 'timed', category: 'calisthenics' },
+          { name: 'bench press', kind: 'strength', category: 'strength', usesWeight: true, restSeconds: 180 },
           // Pull ups ya existe (catálogo): su definición no cambia nada.
           { name: 'Pull ups', kind: 'cardio', category: 'cardio' },
         ]),
@@ -317,19 +317,23 @@ describe('definiciones de ejercicios', () => {
     expect(
       problemsOf(
         plankFirstWeighted([
+          // Las categorías en español ya no valen en el archivo.
           { name: 'Plank', kind: 'tiempo', category: 'calistenia', usesWeight: 'no', restSeconds: 900, extra: 1 },
-          { kind: 'timed', category: 'fuerza' },
-          { name: 'Dips', kind: 'strength', category: 'calistenia' },
-          { name: 'dips', kind: 'strength', category: 'calistenia' },
+          { kind: 'timed', category: 'strength' },
+          { name: 'Dips', kind: 'strength', category: 'calisthenics' },
+          { name: 'dips', kind: 'strength', category: 'calisthenics' },
+          { name: 'Squat jumps', kind: 'strength', category: 'fuerza' },
         ]),
       ),
     ).toEqual([
-      'Definición 1 (Plank): no se reconoce «extra» (se aceptan: name, kind, category, usesWeight, usesBand, restSeconds)',
-      'Definición 1 (Plank): «kind» debe ser uno de: strength, timed, cardio',
-      'Definición 1 (Plank): «usesWeight» debe ser true o false',
-      'Definición 1 (Plank): «restSeconds» debe ser un número entero entre 0 y 600',
-      'Definición 2: le falta «name», el nombre del ejercicio',
-      'Definición 4 (dips): el ejercicio está definido dos veces',
+      'Definition 1 (Plank): unknown field "extra" (allowed: name, kind, category, usesWeight, usesBand, restSeconds)',
+      'Definition 1 (Plank): "kind" must be one of: strength, timed, cardio',
+      'Definition 1 (Plank): "category" must be one of: strength, calisthenics, cardio',
+      'Definition 1 (Plank): "usesWeight" must be true or false',
+      'Definition 1 (Plank): "restSeconds" must be a whole number between 0 and 600',
+      'Definition 2: is missing "name", the name of the exercise',
+      'Definition 4 (dips): the exercise is defined twice',
+      'Definition 5 (Squat jumps): "category" must be one of: strength, calisthenics, cardio',
     ]);
   });
 
@@ -338,18 +342,22 @@ describe('definiciones de ejercicios', () => {
       toImportFile(
         parseImportFile(
           plankFirstWeighted([
-            { name: 'Plank', kind: 'timed', category: 'calistenia' },
-            { name: 'Bench press', kind: 'strength', category: 'fuerza', usesWeight: true },
+            { name: 'Plank', kind: 'timed', category: 'calisthenics' },
+            { name: 'Bench press', kind: 'strength', category: 'strength', usesWeight: true },
+            { name: 'Rowing', kind: 'cardio', category: 'cardio' },
           ]),
         ),
       ),
     );
     expect(text).toContain(
       '  "exerciseDefinitions": [\n' +
-        '    { "name": "Plank", "kind": "timed", "category": "calistenia" },\n' +
-        '    { "name": "Bench press", "kind": "strength", "category": "fuerza", "usesWeight": true }\n' +
+        '    { "name": "Plank", "kind": "timed", "category": "calisthenics" },\n' +
+        '    { "name": "Bench press", "kind": "strength", "category": "strength", "usesWeight": true },\n' +
+        '    { "name": "Rowing", "kind": "cardio", "category": "cardio" }\n' +
         '  ],\n  "workouts": [',
     );
+    // Dentro de la app las categorías siguen siendo las de la base.
+    expect(parseImportFile(text).definitions?.map((d) => d.category)).toEqual(['calistenia', 'fuerza', 'cardio']);
     expect(formatImportFile(toImportFile(parseImportFile(text)))).toBe(text);
   });
 });

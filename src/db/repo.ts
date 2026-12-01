@@ -106,7 +106,7 @@ export async function createExercise(db: Db, input: NewExercise): Promise<Exerci
     ],
   );
   const created = await getExercise(db, result.lastInsertRowId);
-  if (!created) throw new Error('No se pudo crear el ejercicio');
+  if (!created) throw new Error("Couldn't create the exercise");
   return created;
 }
 

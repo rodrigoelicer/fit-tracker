@@ -86,8 +86,66 @@ const migration2: Migration = async (db) => {
   await db.execAsync('ALTER TABLE workout_exercises ADD COLUMN difficulty REAL');
 };
 
+/**
+ * Nombres de ejercicios que pasaron al inglés: el anterior y el nuevo. Los cinco primeros son del
+ * catálogo (que guarda el anterior como alias); el resto los crearon importaciones anteriores.
+ */
+export const RENAMED_EXERCISES: readonly (readonly [string, string])[] = [
+  ['Remo con mancuerna', 'Dumbbell row'],
+  ['Press de hombro', 'Shoulder press'],
+  ['Sentadilla', 'Squats'],
+  ['Trote', 'Running'],
+  ['Bici', 'Indoor cycling'],
+  ['Aducción caderas', 'Hip adduction'],
+  ['Contracción pierna sentado', 'Seated leg curl'],
+  ['Extensión pierna', 'Leg extension'],
+  ['Sentadilla press sentado', 'Seated leg press'],
+  ['Remo barra', 'Barbell row'],
+  ['Estocadas', 'Lunges'],
+  ['Peso muerto rumano', 'Romanian deadlift'],
+  ['Salto cuerda', 'Jump rope'],
+  ['Triceps polea', 'Cable triceps'],
+  ['Kickbacks polea', 'Cable kickbacks'],
+  ['Front delts barra', 'Barbell front raise'],
+  ['Barra abs', 'Hanging leg raises'],
+];
+
+/**
+ * Pasa al nombre nuevo cada ejercicio que todavía tiene el anterior (sin distinguir mayúsculas,
+ * como la columna). Si ya existen los dos, las sesiones del anterior pasan al nuevo y el anterior
+ * se borra. Usar dentro de una transacción. También se aplica al restaurar un respaldo antiguo.
+ */
+export async function renameLegacyExercises(db: Db): Promise<void> {
+  const findId = async (name: string) =>
+    (await db.getFirstAsync<{ id: number }>(
+      'SELECT id FROM exercises WHERE name = ? COLLATE NOCASE',
+      [name],
+    ))?.id ?? null;
+
+  for (const [oldName, newName] of RENAMED_EXERCISES) {
+    const oldId = await findId(oldName);
+    if (oldId === null) continue;
+    const newId = await findId(newName);
+    if (newId === null) {
+      await db.runAsync('UPDATE exercises SET name = ? WHERE id = ?', [newName, oldId]);
+    } else {
+      await db.runAsync('UPDATE workout_exercises SET exercise_id = ? WHERE exercise_id = ?', [
+        newId,
+        oldId,
+      ]);
+      await db.runAsync('DELETE FROM exercises WHERE id = ?', [oldId]);
+    }
+  }
+}
+
+/**
+ * Ejercicios en inglés, para las bases que ya estaban instaladas. En una base nueva la migración 1
+ * ya siembra el catálogo con los nombres nuevos y esta no cambia nada.
+ */
+const migration3: Migration = renameLegacyExercises;
+
 /** Las migraciones se aplican en orden; nunca se edita una ya publicada, se agrega otra al final. */
-const MIGRATIONS: Migration[] = [migration1, migration2];
+const MIGRATIONS: Migration[] = [migration1, migration2, migration3];
 
 /** Versión del esquema que deja `migrate`. */
 export const SCHEMA_VERSION = MIGRATIONS.length;

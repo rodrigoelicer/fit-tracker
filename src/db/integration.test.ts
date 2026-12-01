@@ -34,11 +34,11 @@ describe.skipIf(REAL_NOTES === null)('historial real importado', () => {
     expect(
       comparison.lines.map((line) => [line.label, line.unit, line.current, line.previous]),
     ).toEqual([
-      ['Días entrenados', 'días', 15, 16],
-      ['Volumen con peso', 'kg', 6115.5, 4882],
-      ['Pull ups sin banda', 'reps', 77, 138],
+      ['Days trained', 'días', 15, 16],
+      ['Volume lifted', 'kg', 6115.5, 4882],
+      ['Pull ups', 'reps', 77, 138],
       ['Push ups', 'reps', 97, 92],
-      ['Trote', 'km', 21.4, 18],
+      ['Running', 'km', 21.4, 18],
     ]);
   });
 
@@ -51,7 +51,7 @@ describe.skipIf(REAL_NOTES === null)('historial real importado', () => {
     const days = october.lines.find((line) => line.key === 'days');
     expect([days?.current, days?.previous]).toEqual([17, 12]);
     // En septiembre hubo bici (solo minutos) y en octubre no: la línea aparece igual.
-    const bike = october.lines.find((line) => line.label === 'Bici');
+    const bike = october.lines.find((line) => line.label === 'Indoor cycling');
     expect([bike?.unit, bike?.current, bike?.previous]).toEqual(['min', 0, 90]);
   });
 
@@ -93,7 +93,7 @@ describe.skipIf(REAL_NOTES === null)('historial real importado', () => {
     expect(summaryOf('2026-09-12', 'Push ups')).toBe('×10 ×3');
     expect(summaryOf('2026-09-06', 'Glute')).toBe('35 kg');
     expect(summaryOf('2026-11-26', 'Dead hang')).toBe('60 s');
-    expect(summaryOf('2026-10-10', 'Trote')).toBe('5.5 km');
+    expect(summaryOf('2026-10-10', 'Running')).toBe('5.5 km');
   });
 
   it('propone las rutinas recientes y precarga la sesión con los valores de la última vez', async () => {
@@ -102,7 +102,7 @@ describe.skipIf(REAL_NOTES === null)('historial real importado', () => {
     expect(routines.slice(0, 3).map((r) => [r.exerciseNames, r.lastDate, r.timesDone])).toEqual([
       [['Biceps', 'Hammer curls', 'Triceps overhead', 'Reverse wrist curl'], '2026-11-27', 5],
       [['Pull ups', 'Push ups', 'Dead hang'], '2026-11-26', 5],
-      [['Trote'], '2026-11-24', 8],
+      [['Running'], '2026-11-24', 8],
     ]);
 
     const workoutId = await startWorkout(db, {

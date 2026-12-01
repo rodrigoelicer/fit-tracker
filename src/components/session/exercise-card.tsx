@@ -65,22 +65,22 @@ export function ExerciseCard({
     try {
       await write((db) => adjustExerciseRest(db, exercise.id, delta));
     } catch (error) {
-      notify('No se pudo cambiar el descanso', errorMessage(error));
+      notify("Couldn't change the rest time", errorMessage(error));
     }
   };
 
   const removeExercise = async () => {
     const ok = await confirmAsync({
-      title: `Quitar ${exercise.name}`,
-      message: 'Se borran sus series de esta sesión.',
-      confirmLabel: 'Quitar',
+      title: `Remove ${exercise.name}`,
+      message: 'Its sets in this workout will be deleted.',
+      confirmLabel: 'Remove',
       destructive: true,
     });
     if (!ok) return;
     try {
       await write((db) => removeWorkoutExercise(db, entry.id));
     } catch (error) {
-      notify('No se pudo quitar el ejercicio', errorMessage(error));
+      notify("Couldn't remove the exercise", errorMessage(error));
     }
   };
 
@@ -96,13 +96,13 @@ export function ExerciseCard({
           ) : null}
           {lastTime ? (
             <Txt variant="caption" color="textSecondary">
-              Última vez: {lastTime}
+              Last time: {lastTime}
             </Txt>
           ) : null}
         </View>
         <IconButton
           icon="more_vert"
-          label="Más opciones"
+          label="More options"
           color="textSecondary"
           onPress={() => setMenuOpen((open) => !open)}
         />
@@ -111,7 +111,7 @@ export function ExerciseCard({
       {menuOpen ? (
         <View style={styles.menu}>
           <Button
-            title="Quitar ejercicio"
+            title="Remove exercise"
             variant="danger"
             icon="delete"
             onPress={() => {
@@ -125,18 +125,18 @@ export function ExerciseCard({
       <View style={styles.restRow}>
         <Icon name="timer" size={20} color="textSecondary" />
         <Txt variant="label" color="textSecondary" tabular style={styles.flex}>
-          {exercise.restSeconds > 0 ? `Descanso ${formatClock(exercise.restSeconds)}` : 'Sin descanso'}
+          {exercise.restSeconds > 0 ? `Rest ${formatClock(exercise.restSeconds)}` : 'No rest'}
         </Txt>
         <IconButton
           icon="remove"
-          label="Menos descanso"
+          label="Less rest"
           filled
           disabled={exercise.restSeconds <= 0}
           onPress={() => void changeRest(-REST_STEP)}
         />
         <IconButton
           icon="add"
-          label="Más descanso"
+          label="More rest"
           filled
           disabled={exercise.restSeconds >= REST_SECONDS_MAX}
           onPress={() => void changeRest(REST_STEP)}
@@ -168,7 +168,7 @@ export function ExerciseCard({
               <Pressable
                 key={set.id}
                 accessibilityRole="button"
-                accessibilityLabel={`Serie ${number} hecha: ${text}${record ? ', récord' : ''}. Toca para corregirla.`}
+                accessibilityLabel={`Set ${number} done: ${text}${record ? ', record' : ''}. Tap to edit it.`}
                 onPress={() => onSelectSet(set)}
                 style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
                 <Txt variant="label" color="textSecondary" tabular style={styles.index}>
@@ -187,7 +187,7 @@ export function ExerciseCard({
             <Pressable
               key={set.id}
               accessibilityRole="button"
-              accessibilityLabel={`Serie ${number} planificada: ${planned}. Toca para hacerla ahora.`}
+              accessibilityLabel={`Set ${number} planned: ${planned}. Tap to do it now.`}
               onPress={() => onSelectSet(set)}
               style={({ pressed }) => [
                 styles.row,
@@ -207,7 +207,7 @@ export function ExerciseCard({
       </View>
 
       <Button
-        title="Serie"
+        title="Set"
         icon="add"
         variant="ghost"
         onPress={() => onAddSet(entry)}

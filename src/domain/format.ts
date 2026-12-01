@@ -87,7 +87,7 @@ export function formatSet(set: SetValues, exercise: SetFormatExercise): string {
     const distance = has(set.distanceKm) && set.distanceKm > 0 ? set.distanceKm : null;
     const duration = has(set.durationS) && set.durationS > 0 ? set.durationS : null;
     if (distance !== null && duration !== null) {
-      return `${formatDistance(distance)} en ${formatClock(duration)}`;
+      return `${formatDistance(distance)} in ${formatClock(duration)}`;
     }
     if (distance !== null) return formatDistance(distance);
     if (duration !== null) return cardioDuration(duration);
@@ -164,9 +164,9 @@ export function summarizeSets(sets: SetValues[], exercise: SetFormatExercise): s
     .join(' - ');
 }
 
-/** Dificultad percibida de un ejercicio en una sesión: "Dificultad 8.5". */
+/** Dificultad percibida de un ejercicio en una sesión: "Difficulty 8.5". */
 export function formatDifficulty(difficulty: number): string {
-  return `Dificultad ${formatNumber(difficulty)}`;
+  return `Difficulty ${formatNumber(difficulty)}`;
 }
 
 export type ChangeDirection = 'up' | 'down' | 'same' | 'new';
@@ -177,7 +177,7 @@ export function formatChange(
   previous: number,
   unit: string,
 ): { text: string; direction: ChangeDirection } {
-  if (previous === 0 && current > 0) return { text: 'nuevo', direction: 'new' };
+  if (previous === 0 && current > 0) return { text: 'new', direction: 'new' };
   if (current === previous) return { text: '=', direction: 'same' };
   const direction = current > previous ? 'up' : 'down';
   if (unit === 'días') {

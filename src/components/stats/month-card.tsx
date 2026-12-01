@@ -43,7 +43,7 @@ function Row({ line }: { line: ComparisonLine }) {
           {unit}
         </Txt>
         <Txt variant="caption" color="textMuted" tabular>
-          {`antes ${formatNumber(line.previous)} · `}
+          {`prev ${formatNumber(line.previous)} · `}
           <Txt variant="caption" color={CHANGE_COLOR[change.direction]} tabular>
             {change.text}
           </Txt>
@@ -61,8 +61,8 @@ export function MonthCard({ month, onChangeMonth }: MonthCardProps) {
   const ranges = comparisonRanges(shown, today);
 
   const subtitle = ranges.partial
-    ? `Al día ${dayOf(ranges.current.to)}, contra ${monthName(ranges.previous.to)} al día ${dayOf(ranges.previous.to)}`
-    : `Contra ${monthName(ranges.previous.from)} completo`;
+    ? `Up to day ${dayOf(ranges.current.to)}, vs ${monthName(ranges.previous.to)} up to day ${dayOf(ranges.previous.to)}`
+    : `Compared with all of ${monthName(ranges.previous.from)}`;
   const empty = comparison?.lines.every((l) => l.current === 0 && l.previous === 0) ?? false;
 
   return (
@@ -78,12 +78,12 @@ export function MonthCard({ month, onChangeMonth }: MonthCardProps) {
           <View style={styles.arrows}>
             <IconButton
               icon="chevron_left"
-              label="Mes anterior"
+              label="Previous month"
               onPress={() => onChangeMonth(addMonths(shown, -1))}
             />
             <IconButton
               icon="chevron_right"
-              label="Mes siguiente"
+              label="Next month"
               disabled={monthKey(shown) >= monthKey(today)}
               onPress={() => onChangeMonth(addMonths(shown, 1))}
             />
@@ -95,7 +95,7 @@ export function MonthCard({ month, onChangeMonth }: MonthCardProps) {
         <View style={styles.placeholder} />
       ) : empty ? (
         <View style={styles.placeholder}>
-          <Txt color="textSecondary">Sin registros en estos meses</Txt>
+          <Txt color="textSecondary">Nothing logged in these months</Txt>
         </View>
       ) : (
         comparison.lines.map((line) => <Row key={line.key} line={line} />)

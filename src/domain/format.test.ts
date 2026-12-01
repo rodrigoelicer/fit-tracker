@@ -57,7 +57,7 @@ describe('formatSet', () => {
     expect(formatSet({ durationS: 60 }, timed)).toBe('60 s');
     expect(formatSet({ durationS: 30 }, timed)).toBe('30 s');
     expect(formatSet({ distanceKm: 5 }, cardio)).toBe('5 km');
-    expect(formatSet({ distanceKm: 5, durationS: 1710 }, cardio)).toBe('5 km en 28:30');
+    expect(formatSet({ distanceKm: 5, durationS: 1710 }, cardio)).toBe('5 km in 28:30');
     expect(formatSet({ durationS: 2400 }, cardio)).toBe('40 min');
     expect(formatSet({ durationS: 330 }, cardio)).toBe('5:30');
     expect(formatSet({ durationS: 540 }, cardio)).toBe('9:00');
@@ -120,7 +120,7 @@ describe('summarizeSets', () => {
     expect(summarizeSets([{ durationS: 30 }, { durationS: 40 }], timed)).toBe('30 s - 40 s');
     expect(summarizeSets([{ distanceKm: 5.5 }], cardio)).toBe('5.5 km');
     expect(summarizeSets([{ distanceKm: 5, durationS: 1710 }], cardio)).toBe(
-      '5 km en 28:30 (5:42 /km)',
+      '5 km in 28:30 (5:42 /km)',
     );
     expect(summarizeSets([{ distanceKm: 3 }, { durationS: 1200 }], cardio)).toBe('3 km · 20 min');
     expect(summarizeSets([], strength)).toBe('');
@@ -208,9 +208,9 @@ describe('peso agregado en ejercicios con el peso del cuerpo', () => {
 
 describe('formatDifficulty', () => {
   it('muestra la dificultad con sus decimales', () => {
-    expect(formatDifficulty(8.5)).toBe('Dificultad 8.5');
-    expect(formatDifficulty(9)).toBe('Dificultad 9');
-    expect(formatDifficulty(10)).toBe('Dificultad 10');
+    expect(formatDifficulty(8.5)).toBe('Difficulty 8.5');
+    expect(formatDifficulty(9)).toBe('Difficulty 9');
+    expect(formatDifficulty(10)).toBe('Difficulty 10');
   });
 });
 
@@ -225,7 +225,7 @@ describe('formatChange', () => {
     expect(formatChange(25, 20, 'kg')).toEqual({ text: '+25%', direction: 'up' });
     expect(formatChange(5, 9, 'reps')).toEqual({ text: '−44%', direction: 'down' });
     expect(formatChange(7, 7, 'km')).toEqual({ text: '=', direction: 'same' });
-    expect(formatChange(3, 0, 'km')).toEqual({ text: 'nuevo', direction: 'new' });
+    expect(formatChange(3, 0, 'km')).toEqual({ text: 'new', direction: 'new' });
     expect(formatChange(0, 0, 'min')).toEqual({ text: '=', direction: 'same' });
     expect(formatChange(0, 4, 'kg')).toEqual({ text: '−100%', direction: 'down' });
   });

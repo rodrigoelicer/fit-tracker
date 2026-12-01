@@ -50,7 +50,7 @@ const TICK_MS = 500;
 const MIN_REMAINING_MS = 5000;
 /** Si el descanso terminó hace más que esto (la app estaba en segundo plano), ya avisó la notificación. */
 const LATE_HAPTIC_MS = 3000;
-const DEFAULT_BODY = 'Hora de la siguiente serie.';
+const DEFAULT_BODY = 'Time for your next set.';
 
 const isNative = Platform.OS !== 'web';
 
@@ -179,8 +179,8 @@ function setupNotifications(): Promise<void> {
       if (Platform.OS === 'android') {
         try {
           await Notifications.setNotificationChannelAsync(CHANNEL_ID, {
-            name: 'Descanso',
-            description: 'Avisa cuando termina el descanso entre series.',
+            name: 'Rest',
+            description: 'Alerts you when the rest between sets is over.',
             importance: AndroidImportance.HIGH,
             vibrationPattern: [0, 400, 200, 400],
             enableVibrate: true,
@@ -190,7 +190,7 @@ function setupNotifications(): Promise<void> {
         } catch (error) {
           // En Expo Go crear un canal falla siempre (visto en el emulador, incluso con la
           // configuración mínima). Se sigue igual: el aviso sale por el canal por defecto.
-          console.warn('No se pudo crear el canal de notificaciones de descanso', error);
+          console.warn('Could not create the rest notification channel', error);
         }
       }
       const current = await Notifications.getPermissionsAsync();
@@ -200,7 +200,7 @@ function setupNotifications(): Promise<void> {
           : current,
       );
     } catch (error) {
-      console.warn('No se pudieron preparar las notificaciones de descanso', error);
+      console.warn('Could not set up rest notifications', error);
     }
   })();
   return notificationsReady;
@@ -219,7 +219,7 @@ async function scheduleAt(endsAt: number, body: string): Promise<string | null> 
       // Se queda en 'bestEffort'.
     }
     return await Notifications.scheduleNotificationAsync({
-      content: { title: 'Descanso terminado', body, data: { type: 'rest-timer' } },
+      content: { title: 'Rest over', body, data: { type: 'rest-timer' } },
       trigger: {
         type: Notifications.SchedulableTriggerInputTypes.DATE,
         date: new Date(endsAt),
@@ -228,7 +228,7 @@ async function scheduleAt(endsAt: number, body: string): Promise<string | null> 
       },
     });
   } catch (error) {
-    console.warn('No se pudo programar el aviso de descanso', error);
+    console.warn('Could not schedule the rest notification', error);
     return null;
   }
 }
@@ -254,7 +254,7 @@ async function persist(db: Db): Promise<void> {
   try {
     await setSetting(db, SETTING_KEY, value ? JSON.stringify(value) : null);
   } catch (error) {
-    console.warn('No se pudo guardar el temporizador de descanso', error);
+    console.warn('Could not save the rest timer', error);
   }
 }
 
@@ -337,7 +337,7 @@ export async function enableNotifications(): Promise<void> {
     }
     await Linking.openSettings();
   } catch (error) {
-    console.warn('No se pudo activar las notificaciones de descanso', error);
+    console.warn('Could not turn on rest notifications', error);
   }
 }
 

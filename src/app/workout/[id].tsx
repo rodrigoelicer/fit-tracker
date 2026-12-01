@@ -30,8 +30,8 @@ export default function WorkoutScreen() {
   if (!workout) {
     return (
       <Screen>
-        <Stack.Screen options={{ title: 'Sesión' }} />
-        {loading ? null : <Txt color="textSecondary">No se encontró la sesión</Txt>}
+        <Stack.Screen options={{ title: 'Workout' }} />
+        {loading ? null : <Txt color="textSecondary">Workout not found</Txt>}
       </Screen>
     );
   }
@@ -41,8 +41,8 @@ export default function WorkoutScreen() {
     const active = await getActiveWorkout(db);
     if (!active || active.id === workout.id) return false;
     notify(
-      'Ya hay una sesión en curso',
-      'Termínala o descártala antes de repetir o editar otra sesión.',
+      'A workout is already in progress',
+      'Finish or discard it before repeating or editing another workout.',
     );
     return true;
   };
@@ -53,7 +53,7 @@ export default function WorkoutScreen() {
       await write((d) => startWorkout(d, { fromWorkoutId: workout.id }));
       router.replace('/session');
     } catch (error) {
-      notify('No se pudo iniciar la sesión', error instanceof Error ? error.message : undefined);
+      notify("Couldn't start the workout", error instanceof Error ? error.message : undefined);
     }
   };
 
@@ -63,15 +63,15 @@ export default function WorkoutScreen() {
       await write((d) => reopenWorkout(d, workout.id));
       router.replace('/session');
     } catch (error) {
-      notify('No se pudo abrir la sesión', error instanceof Error ? error.message : undefined);
+      notify("Couldn't open the workout", error instanceof Error ? error.message : undefined);
     }
   };
 
   const remove = async () => {
     const ok = await confirmAsync({
-      title: '¿Eliminar esta sesión?',
-      message: `Se borrará la sesión del ${formatDayLong(workout.date)} con todas sus series.`,
-      confirmLabel: 'Eliminar',
+      title: 'Delete this workout?',
+      message: `The workout from ${formatDayLong(workout.date)} and all its sets will be deleted.`,
+      confirmLabel: 'Delete',
       destructive: true,
     });
     if (!ok) return;
@@ -79,7 +79,7 @@ export default function WorkoutScreen() {
       await write((d) => deleteWorkout(d, workout.id));
       router.back();
     } catch (error) {
-      notify('No se pudo eliminar', error instanceof Error ? error.message : undefined);
+      notify("Couldn't delete the workout", error instanceof Error ? error.message : undefined);
     }
   };
 
@@ -112,7 +112,7 @@ export default function WorkoutScreen() {
             ) : null}
             {done.length === 0 ? (
               <Txt variant="label" color="textMuted">
-                Sin series
+                No sets
               </Txt>
             ) : (
               done.map((set, index) => {
@@ -144,16 +144,16 @@ export default function WorkoutScreen() {
       {workout.note ? (
         <Card>
           <Txt variant="label" color="textMuted">
-            Nota
+            Note
           </Txt>
           <Txt>{workout.note}</Txt>
         </Card>
       ) : null}
 
       <View style={styles.actions}>
-        <Button title="Repetir esta sesión" icon="restore" onPress={repeat} />
-        <Button title="Editar" variant="secondary" icon="edit" onPress={edit} />
-        <Button title="Eliminar" variant="danger" icon="delete" onPress={remove} />
+        <Button title="Repeat this workout" icon="restore" onPress={repeat} />
+        <Button title="Edit" variant="secondary" icon="edit" onPress={edit} />
+        <Button title="Delete" variant="danger" icon="delete" onPress={remove} />
       </View>
     </Screen>
   );

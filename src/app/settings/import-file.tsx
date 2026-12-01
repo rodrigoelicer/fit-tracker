@@ -39,7 +39,7 @@ const EXAMPLE = `{
         { "name": "Pull ups", "sets": [
           { "reps": 9, "bandReps": 1 }
         ] },
-        { "name": "Trote", "sets": [
+        { "name": "Running", "sets": [
           { "distanceKm": 5, "durationS": 1500 }
         ] }
       ]
@@ -105,7 +105,7 @@ export default function ImportFileScreen() {
         setProblems(error.problems);
         setStep('pick');
       } else {
-        notify('No se pudo leer el archivo', error instanceof Error ? error.message : undefined);
+        notify("Couldn't read the file", error instanceof Error ? error.message : undefined);
       }
     } finally {
       setBusy(false);
@@ -119,7 +119,7 @@ export default function ImportFileScreen() {
       setSummary(await write((d) => applyImport(d, plan)));
       setStep('done');
     } catch (error) {
-      notify('No se pudo importar', error instanceof Error ? error.message : undefined);
+      notify("Couldn't import", error instanceof Error ? error.message : undefined);
     } finally {
       setBusy(false);
     }
@@ -130,7 +130,7 @@ export default function ImportFileScreen() {
       <Screen
         footer={
           <Button
-            title={problems ? 'Elegir otro archivo' : 'Elegir archivo'}
+            title={problems ? 'Choose another file' : 'Choose file'}
             icon="upload_file"
             size="lg"
             loading={busy}
@@ -140,9 +140,9 @@ export default function ImportFileScreen() {
         {problems ? (
           <Card>
             <Txt variant="bodyStrong" color="negative">
-              {`${fileName ?? 'El archivo'} tiene ${plural(problems.length, 'problema', 'problemas')}`}
+              {`${fileName ?? 'The file'} has ${plural(problems.length, 'problem', 'problems')}`}
             </Txt>
-            <Txt color="textSecondary">No se importó nada. Corrige el archivo y vuelve a elegirlo.</Txt>
+            <Txt color="textSecondary">Nothing was imported. Fix the file and choose it again.</Txt>
             {problems.slice(0, MAX_PROBLEMS).map((problem, index) => (
               <Txt key={`${index}-${problem}`} variant="label">
                 {problem}
@@ -150,28 +150,28 @@ export default function ImportFileScreen() {
             ))}
             {problems.length > MAX_PROBLEMS ? (
               <Txt variant="label" color="textMuted">
-                {`y ${plural(problems.length - MAX_PROBLEMS, 'problema más', 'problemas más')}`}
+                {`and ${plural(problems.length - MAX_PROBLEMS, 'more problem', 'more problems')}`}
               </Txt>
             ) : null}
           </Card>
         ) : null}
         <Txt color="textSecondary">
-          Elige un archivo JSON con tus entrenamientos. Antes de importar vas a ver qué trae. Las
-          fechas que ya tienen una sesión en la app se omiten, así que nada de lo que ya registraste
-          se pierde ni se duplica.
+          Choose a JSON file with your workouts. You will see what it contains before anything is
+          imported. Dates that already have a workout in the app are skipped, so nothing you have
+          already logged is lost or duplicated.
         </Txt>
         <Card>
-          <Txt variant="bodyStrong">Formato del archivo</Txt>
+          <Txt variant="bodyStrong">File format</Txt>
           <Txt variant="caption" style={styles.code}>
             {EXAMPLE}
           </Txt>
           <Txt variant="caption" color="textSecondary">
-            El peso (weightKg) es por mancuerna; en ejercicios con el peso del cuerpo (pull ups,
-            plancha) es el peso agregado. bandReps son las repeticiones con banda, durationS va en
-            segundos y distanceKm en kilómetros. Las repeticiones pueden terminar en .5 y cada
-            ejercicio puede traer difficulty (más de 0 y hasta 10). Un ejercicio que no exista en
-            la app se crea solo: como diga exerciseDefinitions si el archivo lo trae, o según sus
-            series.
+            The weight (weightKg) is per dumbbell; in bodyweight exercises (pull ups, plank) it is
+            the added weight. bandReps are the reps done with a band, durationS is in seconds and
+            distanceKm in kilometers. Reps can end in .5 and each exercise can have a difficulty
+            (above 0 and up to 10). An exercise that is not in the app yet is created
+            automatically: as its exerciseDefinitions entry says, if the file has one (category is
+            strength, calisthenics or cardio), or else from its sets.
           </Txt>
         </Card>
       </Screen>
@@ -194,14 +194,14 @@ export default function ImportFileScreen() {
         footer={
           <View style={styles.footerButtons}>
             <Button
-              title={`Importar ${plural(newDays.length, 'día', 'días')}`}
+              title={`Import ${plural(newDays.length, 'day', 'days')}`}
               size="lg"
               loading={busy}
               disabled={newDays.length === 0 && newNotes === 0}
               onPress={runImport}
             />
             <Button
-              title="Elegir otro archivo"
+              title="Choose another file"
               variant="ghost"
               disabled={busy}
               onPress={() => setStep('pick')}
@@ -209,49 +209,49 @@ export default function ImportFileScreen() {
           </View>
         }>
         <Card>
-          <Txt variant="heading">Esto trae el archivo</Txt>
+          <Txt variant="heading">What the file contains</Txt>
           {fileName ? (
             <Txt variant="caption" color="textMuted">
               {fileName}
             </Txt>
           ) : null}
-          <Txt>{`${plural(newDays.length, 'día nuevo', 'días nuevos')}, ${plural(sets, 'serie', 'series')}`}</Txt>
+          <Txt>{`${plural(newDays.length, 'new day', 'new days')}, ${plural(sets, 'set', 'sets')}`}</Txt>
           {existing > 0 ? (
             <Txt color="textSecondary">
-              {`${plural(existing, 'día ya existe', 'días ya existen')} en la app y se omiten`}
+              {`${plural(existing, 'day is', 'days are')} already in the app and will be skipped`}
             </Txt>
           ) : null}
           {dates.length > 0 ? (
             <Txt color="textSecondary">
-              {`Desde ${dayWithYear(dates[0])} hasta ${dayWithYear(dates[dates.length - 1])}`}
+              {`From ${dayWithYear(dates[0])} to ${dayWithYear(dates[dates.length - 1])}`}
             </Txt>
           ) : null}
           {plan.notes.length > 0 ? (
             <Txt color="textSecondary">
-              {`${plural(plan.notes.length, 'nota suelta', 'notas sueltas')} (${newNotes} por importar)`}
+              {`${plural(plan.notes.length, 'day note', 'day notes')} (${newNotes} to import)`}
             </Txt>
           ) : null}
           {plan.newExercises.length > 0 ? (
             <Txt color="textSecondary">
-              {`Ejercicios que se crearán: ${plan.newExercises.join(', ')}`}
+              {`Exercises to be created: ${plan.newExercises.join(', ')}`}
             </Txt>
           ) : null}
         </Card>
 
         {preview.length > 0 ? (
           <>
-            <Txt variant="heading">Vista previa</Txt>
+            <Txt variant="heading">Preview</Txt>
             {preview.map((item, index) => (
               <PreviewDay key={`${item.day.date}-${index}`} item={item} />
             ))}
             {newDays.length > preview.length ? (
               <Txt variant="label" color="textMuted" center>
-                {`y ${plural(newDays.length - preview.length, 'día más', 'días más')}`}
+                {`and ${plural(newDays.length - preview.length, 'more day', 'more days')}`}
               </Txt>
             ) : null}
           </>
         ) : (
-          <Txt color="textSecondary">No hay días nuevos para importar.</Txt>
+          <Txt color="textSecondary">No new days to import.</Txt>
         )}
       </Screen>
     );
@@ -260,17 +260,17 @@ export default function ImportFileScreen() {
   return (
     <Screen
       footer={
-        <Button title="Ver historial" size="lg" onPress={() => router.dismissTo('/history')} />
+        <Button title="View history" size="lg" onPress={() => router.dismissTo('/history')} />
       }>
-      <Txt variant="title">Listo</Txt>
+      <Txt variant="title">Import complete</Txt>
       {summary ? (
         <Card>
-          <Txt>{plural(summary.workouts, 'sesión importada', 'sesiones importadas')}</Txt>
-          <Txt>{plural(summary.sets, 'serie', 'series')}</Txt>
-          <Txt>{plural(summary.notes, 'nota', 'notas')}</Txt>
+          <Txt>{plural(summary.workouts, 'workout imported', 'workouts imported')}</Txt>
+          <Txt>{plural(summary.sets, 'set', 'sets')}</Txt>
+          <Txt>{plural(summary.notes, 'day note', 'day notes')}</Txt>
           {summary.exercisesCreated.length > 0 ? (
             <Txt color="textSecondary">
-              {`Ejercicios creados: ${summary.exercisesCreated.join(', ')}`}
+              {`Exercises created: ${summary.exercisesCreated.join(', ')}`}
             </Txt>
           ) : null}
         </Card>

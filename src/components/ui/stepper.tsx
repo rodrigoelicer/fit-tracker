@@ -112,7 +112,7 @@ export function Stepper({
     <View style={styles.row}>
       <IconButton
         icon="remove"
-        label={`Bajar ${label}`}
+        label={`Decrease ${label.toLowerCase()}`}
         filled
         size={buttonSize}
         onPress={() => bump(-1)}
@@ -145,7 +145,7 @@ export function Stepper({
       </View>
       <IconButton
         icon="add"
-        label={`Subir ${label}`}
+        label={`Increase ${label.toLowerCase()}`}
         filled
         size={buttonSize}
         onPress={() => bump(1)}

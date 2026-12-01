@@ -161,7 +161,7 @@ export default function SessionScreen() {
     const save = pendingNote.current;
     if (!save) return;
     pendingNote.current = null;
-    save().catch((error: unknown) => notify('No se pudo guardar la nota', errorMessage(error)));
+    save().catch((error: unknown) => notify("Couldn't save the note", errorMessage(error)));
   }, []);
 
   // En Android, "atrás" con el teclado abierto solo lo cierra; el segundo "atrás" saca la pantalla
@@ -276,7 +276,7 @@ export default function SessionScreen() {
           await updateSet(db, other.id, { weightKg: values.weightKg ?? null });
         }
       },
-      'No se pudo guardar la serie',
+      "Couldn't save the set",
       () => (correcting ? returnTo : (next?.set.id ?? null)),
     );
     if (!ok) return;
@@ -284,7 +284,7 @@ export default function SessionScreen() {
     if (correcting) return;
     if (entry.exercise.restSeconds > 0) {
       const nextUp = next
-        ? `Sigue: ${next.entry.exercise.name} · serie ${next.setIndex + 1}`
+        ? `Next: ${next.entry.exercise.name} · set ${next.setIndex + 1}`
         : undefined;
       void startRestTimer(db, entry.exercise.restSeconds, {
         exerciseName: entry.exercise.name,
@@ -314,7 +314,7 @@ export default function SessionScreen() {
   const handleAddSet = (entry: WorkoutExerciseDetail) => {
     void focusWrite(
       (db) => addPlannedSet(db, entry.id),
-      'No se pudo agregar la serie',
+      "Couldn't add the set",
       (id) => id,
     );
   };
@@ -323,9 +323,9 @@ export default function SessionScreen() {
     if (!workout || isLocked()) return;
     if (set.done) {
       const ok = await confirmAsync({
-        title: 'Quitar serie',
-        message: 'Esta serie ya está hecha. Se borra de la sesión.',
-        confirmLabel: 'Quitar',
+        title: 'Remove set',
+        message: 'This set is already done. It will be deleted from the workout.',
+        confirmLabel: 'Remove',
         destructive: true,
       });
       if (!ok) return;
@@ -333,7 +333,7 @@ export default function SessionScreen() {
     const nextId = set.done ? focus.returnTo : (nextPlanned(workout, set)?.set.id ?? null);
     await focusWrite(
       (db) => deleteSet(db, set.id),
-      'No se pudo quitar la serie',
+      "Couldn't remove the set",
       () => nextId,
     );
   };
@@ -387,12 +387,12 @@ export default function SessionScreen() {
     const pending = planned.length;
     if (pending > 0) {
       const ok = await confirmAsync({
-        title: 'Terminar sesión',
+        title: 'Finish workout',
         message:
           pending === 1
-            ? 'Queda 1 serie sin hacer. Se va a descartar.'
-            : `Quedan ${pending} series sin hacer. Se van a descartar.`,
-        confirmLabel: 'Terminar',
+            ? '1 set is not done yet. It will be discarded.'
+            : `${pending} sets are not done yet. They will be discarded.`,
+        confirmLabel: 'Finish',
       });
       if (!ok) return;
     }
@@ -409,7 +409,7 @@ export default function SessionScreen() {
       });
     } catch (error) {
       setLeaving(false);
-      notify('No se pudo terminar la sesión', errorMessage(error));
+      notify("Couldn't finish the workout", errorMessage(error));
       return;
     }
     void stopRestTimer(db);
@@ -419,9 +419,9 @@ export default function SessionScreen() {
   const discard = async () => {
     if (!workout) return;
     const ok = await confirmAsync({
-      title: 'Descartar sesión',
-      message: 'Se borran todas las series de esta sesión.',
-      confirmLabel: 'Descartar',
+      title: 'Discard workout',
+      message: 'All sets in this workout will be deleted.',
+      confirmLabel: 'Discard',
       destructive: true,
     });
     if (!ok) return;
@@ -431,7 +431,7 @@ export default function SessionScreen() {
       await write((db) => deleteWorkout(db, workout.id));
     } catch (error) {
       setLeaving(false);
-      notify('No se pudo descartar la sesión', errorMessage(error));
+      notify("Couldn't discard the workout", errorMessage(error));
       return;
     }
     void stopRestTimer(db);
@@ -442,7 +442,7 @@ export default function SessionScreen() {
   if (leaving || data === undefined) {
     return (
       <Screen>
-        {error ? <Txt color="danger">No se pudo cargar la sesión: {error.message}</Txt> : null}
+        {error ? <Txt color="danger">Could not load the workout: {error.message}</Txt> : null}
       </Screen>
     );
   }
@@ -450,11 +450,11 @@ export default function SessionScreen() {
   if (!workout || !data) {
     return (
       <Screen>
-        <Stack.Screen options={{ title: 'Sesión' }} />
+        <Stack.Screen options={{ title: 'Workout' }} />
         <Card>
-          <Txt variant="heading">No hay sesión en curso</Txt>
-          <Txt color="textSecondary">Empieza una desde la pestaña Entrenar.</Txt>
-          <Button title="Volver al inicio" onPress={leave} />
+          <Txt variant="heading">No workout in progress</Txt>
+          <Txt color="textSecondary">Start one from the Train tab.</Txt>
+          <Button title="Go back" onPress={leave} />
         </Card>
       </Screen>
     );
@@ -466,7 +466,7 @@ export default function SessionScreen() {
         options={{
           title: formatDayShort(workout.date),
           headerRight: () => (
-            <Button title="Terminar" variant="ghost" onPress={() => void finish()} />
+            <Button title="Finish" variant="ghost" onPress={() => void finish()} />
           ),
         }}
       />
@@ -480,8 +480,8 @@ export default function SessionScreen() {
 
         {workout.exercises.length === 0 ? (
           <Card>
-            <Txt variant="bodyStrong">Sesión vacía</Txt>
-            <Txt color="textSecondary">Agrega el primer ejercicio para empezar a anotar series.</Txt>
+            <Txt variant="bodyStrong">Empty workout</Txt>
+            <Txt color="textSecondary">Add the first exercise to start logging sets.</Txt>
           </Card>
         ) : null}
 
@@ -502,11 +502,11 @@ export default function SessionScreen() {
           />
         ))}
 
-        <Button title="Agregar ejercicio" icon="add" variant="secondary" onPress={openPicker} />
+        <Button title="Add exercise" icon="add" variant="secondary" onPress={openPicker} />
 
         <TextInput
-          accessibilityLabel="Nota de la sesión"
-          placeholder="Nota de la sesión (opcional)"
+          accessibilityLabel="Workout note"
+          placeholder="Workout note (optional)"
           placeholderTextColor={colors.textMuted}
           // El borrador se queda: así el texto no parpadea mientras la base se vuelve a leer.
           value={noteDraft ?? workout.note ?? ''}
@@ -519,8 +519,8 @@ export default function SessionScreen() {
           ]}
         />
 
-        <Button title="Terminar sesión" icon="flag" onPress={() => void finish()} />
-        <Button title="Descartar sesión" variant="danger" onPress={() => void discard()} />
+        <Button title="Finish workout" icon="flag" onPress={() => void finish()} />
+        <Button title="Discard workout" variant="danger" onPress={() => void discard()} />
       </View>
     </Screen>
   );

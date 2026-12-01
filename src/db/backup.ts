@@ -3,6 +3,7 @@
  * tablas (nombres de columna del esquema) para poder restaurarlas conservando sus ids.
  */
 import type { Db, SqlValue } from './database';
+import { renameLegacyExercises } from './schema';
 
 export interface BackupFile {
   app: 'fit-tracker';
@@ -97,7 +98,7 @@ export async function exportBackup(db: Db, now: Date = new Date()): Promise<Back
   return backup;
 }
 
-const INVALID = 'Este archivo no es un respaldo válido de Fit Tracker.';
+const INVALID = 'This file is not a valid Fit Tracker backup.';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -108,16 +109,16 @@ export function parseBackup(json: string): BackupFile {
   try {
     data = JSON.parse(json);
   } catch {
-    throw new Error('El archivo no se pudo leer: no es un JSON válido.');
+    throw new Error("The file couldn't be read: it is not valid JSON.");
   }
   if (!isRecord(data) || data.app !== 'fit-tracker') throw new Error(INVALID);
   if (data.type === 'import') {
     throw new Error(
-      'Este archivo es para importar entrenamientos, no un respaldo. Se usa desde Ajustes → Importar desde un archivo.',
+      'This file is for importing workouts, not a backup. Use it from Settings → Import from a file.',
     );
   }
   if (data.version !== 1) {
-    throw new Error('Este respaldo es de una versión de la app que no se puede restaurar aquí.');
+    throw new Error('This backup is from a version of the app that cannot be restored here.');
   }
   if (typeof data.exportedAt !== 'string') throw new Error(INVALID);
   for (const spec of TABLES) {
@@ -134,7 +135,10 @@ function toSqlValue(value: unknown): SqlValue {
   throw new Error(INVALID);
 }
 
-/** Reemplaza TODO el contenido de la base por el del respaldo, en una sola transacción. */
+/**
+ * Reemplaza TODO el contenido de la base por el del respaldo, en una sola transacción. Un respaldo
+ * de antes de los nombres en inglés queda con los nombres nuevos, igual que la base migrada.
+ */
 export async function restoreBackup(
   db: Db,
   backup: BackupFile,
@@ -154,6 +158,7 @@ export async function restoreBackup(
         );
       }
     }
+    await renameLegacyExercises(db);
   });
   return {
     workouts: backup.workouts.length,

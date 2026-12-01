@@ -2,7 +2,7 @@ import type { ExerciseCategory, ExerciseKind } from '@/db/types';
 
 export interface CatalogEntry {
   name: string;
-  /** Otras formas en que el usuario escribió este ejercicio en sus notas. */
+  /** Otras formas en que el usuario escribió este ejercicio en sus notas, y sus nombres anteriores. */
   aliases: string[];
   kind: ExerciseKind;
   category: ExerciseCategory;
@@ -32,9 +32,9 @@ export const CATALOG: CatalogEntry[] = [
   dumbbell('Triceps overhead', ['Triceps']),
   dumbbell('Reverse wrist curl'),
   dumbbell('Lateral raises'),
-  dumbbell('Press de hombro', ['Hombro']),
-  dumbbell('Remo con mancuerna', ['Espalda']),
-  dumbbell('Sentadilla', ['Squats', 'Squat', 'Sentadillas']),
+  dumbbell('Shoulder press', ['Press de hombro', 'Hombro']),
+  dumbbell('Dumbbell row', ['Remo con mancuerna', 'Espalda']),
+  dumbbell('Squats', ['Sentadilla', 'Squat', 'Sentadillas']),
   {
     name: 'Pull ups',
     aliases: ['Pulls ups', 'Pull up'],
@@ -72,8 +72,8 @@ export const CATALOG: CatalogEntry[] = [
     restSeconds: 120,
   },
   {
-    name: 'Trote',
-    aliases: [],
+    name: 'Running',
+    aliases: ['Trote'],
     kind: 'cardio',
     category: 'cardio',
     usesWeight: false,
@@ -81,8 +81,8 @@ export const CATALOG: CatalogEntry[] = [
     restSeconds: 0,
   },
   {
-    name: 'Bici',
-    aliases: ['Bicicleta'],
+    name: 'Indoor cycling',
+    aliases: ['Bici', 'Bicicleta', 'Indoor bike', 'Cycling'],
     kind: 'cardio',
     category: 'cardio',
     usesWeight: false,

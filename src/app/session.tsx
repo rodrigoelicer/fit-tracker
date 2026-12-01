@@ -32,11 +32,13 @@ import { fontSize, radius, spacing, touchTarget, useTheme } from '@/constants/th
 import type { Db } from '@/db/database';
 import { getDataVersion, useDb, useQuery, useWrite } from '@/db/hooks';
 import { getExerciseBests, type ExerciseBests } from '@/db/records';
-import { deleteSet, deleteWorkout, updateSet, updateWorkout } from '@/db/repo';
+import { deleteSet, updateSet, updateWorkout } from '@/db/repo';
 import {
   addPlannedSet,
   completeSet,
+  discardWorkout,
   finishWorkout,
+  isEditingWorkout,
   getActiveWorkout,
   lastPerformedSets,
 } from '@/db/session';
@@ -69,7 +71,7 @@ async function loadSession(db: Db) {
       bests[entry.exerciseId] = await getExerciseBests(db, entry.exerciseId, workout.id);
     }
   }
-  return { workout, lastTimes, bests };
+  return { workout, lastTimes, bests, editing: await isEditingWorkout(db, workout.id) };
 }
 
 function errorMessage(error: unknown): string {
@@ -174,6 +176,7 @@ export default function SessionScreen() {
   useEffect(() => flushNote, [flushNote]);
 
   const workout = data?.workout ?? null;
+  const editing = data?.editing ?? false;
   const planned = workout ? plannedSets(workout) : [];
   const shown = workout
     ? resolveFocus(workout, focus, error ? Number.POSITIVE_INFINITY : version)
@@ -418,17 +421,27 @@ export default function SessionScreen() {
 
   const discard = async () => {
     if (!workout) return;
-    const ok = await confirmAsync({
-      title: 'Discard workout',
-      message: 'All sets in this workout will be deleted.',
-      confirmLabel: 'Discard',
-      destructive: true,
-    });
+    // Editando una sesión ya guardada se descartan los cambios, no la sesión.
+    const ok = await confirmAsync(
+      editing
+        ? {
+            title: 'Discard changes',
+            message: 'The workout will go back to how it was before you edited it.',
+            confirmLabel: 'Discard changes',
+            destructive: true,
+          }
+        : {
+            title: 'Discard workout',
+            message: 'All sets in this workout will be deleted.',
+            confirmLabel: 'Discard',
+            destructive: true,
+          },
+    );
     if (!ok) return;
     setLeaving(true);
     dropPendingNote();
     try {
-      await write((db) => deleteWorkout(db, workout.id));
+      await write((db) => discardWorkout(db, workout.id));
     } catch (error) {
       setLeaving(false);
       notify("Couldn't discard the workout", errorMessage(error));
@@ -466,7 +479,7 @@ export default function SessionScreen() {
         options={{
           title: formatDayShort(workout.date),
           headerRight: () => (
-            <Button title="Finish" variant="ghost" onPress={() => void finish()} />
+            <Button title={editing ? 'Save' : 'Finish'} variant="ghost" onPress={() => void finish()} />
           ),
         }}
       />
@@ -519,8 +532,16 @@ export default function SessionScreen() {
           ]}
         />
 
-        <Button title="Finish workout" icon="flag" onPress={() => void finish()} />
-        <Button title="Discard workout" variant="danger" onPress={() => void discard()} />
+        <Button
+          title={editing ? 'Save changes' : 'Finish workout'}
+          icon={editing ? 'check' : 'flag'}
+          onPress={() => void finish()}
+        />
+        <Button
+          title={editing ? 'Discard changes' : 'Discard workout'}
+          variant="danger"
+          onPress={() => void discard()}
+        />
       </View>
     </Screen>
   );

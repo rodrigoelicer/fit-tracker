@@ -5,16 +5,21 @@ import {
   addSet,
   addWorkoutExercise,
   createWorkout,
+  deleteSet,
   findExerciseByName,
   getWorkout,
   getWorkoutDetail,
+  updateSet,
+  updateWorkout,
 } from './repo';
 import {
   addExerciseToWorkout,
   addPlannedSet,
   completeSet,
+  discardWorkout,
   finishWorkout,
   getActiveWorkout,
+  isEditingWorkout,
   lastPerformedSets,
   listRoutines,
   reopenWorkout,
@@ -257,6 +262,62 @@ describe('reopenWorkout', () => {
 
     const other = await pastWorkout(db, '2026-11-02', ['Dumbbell curl']);
     await expect(reopenWorkout(db, other)).rejects.toThrow('A workout is already in progress');
+  });
+});
+
+describe('editar una sesión ya guardada', () => {
+  async function edited(db: Db) {
+    const past = await pastWorkout(db, '2026-11-01', ['Dumbbell curl', 'Pull ups'], { title: 'Brazos' });
+    await updateWorkout(db, past, { note: 'nota original' });
+    const before = (await getWorkoutDetail(db, past))!;
+    await reopenWorkout(db, past);
+    return { past, before };
+  }
+
+  it('descartar deja la sesión exactamente como estaba, no la borra', async () => {
+    const db = await createMigratedTestDb();
+    const { past, before } = await edited(db);
+    expect(await isEditingWorkout(db, past)).toBe(true);
+
+    // Cambios de todo tipo: corregir una serie, borrar otra, agregar un ejercicio y cambiar la nota.
+    const open = (await getActiveWorkout(db))!;
+    await updateSet(db, open.exercises[0].sets[0].id, { reps: 99, weightKg: 1 });
+    await deleteSet(db, open.exercises[1].sets[0].id);
+    const squats = await ex(db, 'Squats');
+    await addSet(db, await addWorkoutExercise(db, past, squats.id), { reps: 5 });
+    await updateWorkout(db, past, { note: 'nota cambiada', title: 'Otro' });
+
+    expect(await discardWorkout(db, past)).toBe('restored');
+    expect(await getWorkoutDetail(db, past)).toEqual(before);
+    expect(await getActiveWorkout(db)).toBeNull();
+    expect(await isEditingWorkout(db, past)).toBe(false);
+  });
+
+  it('guardar conserva los cambios y la hora en que terminó originalmente', async () => {
+    const db = await createMigratedTestDb();
+    const { past, before } = await edited(db);
+    const open = (await getActiveWorkout(db))!;
+    await updateSet(db, open.exercises[0].sets[0].id, { reps: 12 });
+
+    expect(await finishWorkout(db, past, new Date(2026, 11, 1, 10, 0))).toBe('finished');
+    const after = (await getWorkoutDetail(db, past))!;
+    expect(after.finishedAt).toBe(before.finishedAt);
+    expect(after.exercises[0].sets[0].reps).toBe(12);
+    expect(await isEditingWorkout(db, past)).toBe(false);
+  });
+
+  it('una sesión nueva en curso sí se borra al descartarla, aunque antes se haya editado otra', async () => {
+    const db = await createMigratedTestDb();
+    const { past } = await edited(db);
+    await finishWorkout(db, past);
+
+    const curl = await ex(db, 'Dumbbell curl');
+    const fresh = await startWorkout(db, { exerciseIds: [curl.id] });
+    await reopenWorkout(db, fresh); // ya está en curso: no cuenta como edición
+    expect(await isEditingWorkout(db, fresh)).toBe(false);
+    expect(await discardWorkout(db, fresh)).toBe('deleted');
+    expect(await getWorkout(db, fresh)).toBeNull();
+    expect(await getWorkout(db, past)).not.toBeNull();
   });
 });
 

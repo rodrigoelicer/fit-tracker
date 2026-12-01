@@ -4,21 +4,119 @@
  */
 import { toIsoDate } from '@/domain/dates';
 
-import type { Db } from './database';
+import type { Db, SqlValue } from './database';
 import {
   addSet,
   addWorkoutExercise,
   createWorkout,
   deleteWorkout,
+  getSetting,
   getWorkout,
   getWorkoutDetail,
   listWorkoutDetails,
+  setSetting,
   updateSet,
   updateWorkout,
 } from './repo';
 import type { SetValues, WorkoutDetail } from './types';
 
 const ACTIVE_ERROR = 'A workout is already in progress';
+
+/** Ajuste donde se guarda cómo estaba una sesión terminada antes de abrirla para editarla. */
+const EDIT_SNAPSHOT_KEY = 'edit_snapshot';
+
+type Row = Record<string, SqlValue>;
+
+interface EditSnapshot {
+  workoutId: number;
+  workout: Row;
+  exercises: Row[];
+  sets: Row[];
+}
+
+const SNAPSHOT_EXERCISE_COLUMNS = ['id', 'workout_id', 'exercise_id', 'position', 'label', 'difficulty'];
+const SNAPSHOT_SET_COLUMNS = [
+  'id',
+  'workout_exercise_id',
+  'position',
+  'weight_kg',
+  'reps',
+  'band_reps',
+  'duration_s',
+  'distance_km',
+  'done',
+  'done_at',
+];
+
+async function readEditSnapshot(db: Db, workoutId: number): Promise<EditSnapshot | null> {
+  const raw = await getSetting(db, EDIT_SNAPSHOT_KEY);
+  if (!raw) return null;
+  try {
+    const snapshot = JSON.parse(raw) as EditSnapshot;
+    return snapshot.workoutId === workoutId ? snapshot : null;
+  } catch {
+    return null;
+  }
+}
+
+async function saveEditSnapshot(db: Db, workoutId: number): Promise<void> {
+  const workout = await db.getFirstAsync<Row>(
+    'SELECT title, note, started_at, finished_at FROM workouts WHERE id = ?',
+    [workoutId],
+  );
+  if (!workout) return;
+  const exercises = await db.getAllAsync<Row>(
+    `SELECT ${SNAPSHOT_EXERCISE_COLUMNS.join(', ')} FROM workout_exercises WHERE workout_id = ? ORDER BY id`,
+    [workoutId],
+  );
+  const sets = await db.getAllAsync<Row>(
+    `SELECT ${SNAPSHOT_SET_COLUMNS.map((column) => `s.${column}`).join(', ')}
+       FROM sets s JOIN workout_exercises we ON we.id = s.workout_exercise_id
+      WHERE we.workout_id = ? ORDER BY s.id`,
+    [workoutId],
+  );
+  const snapshot: EditSnapshot = { workoutId, workout, exercises, sets };
+  await setSetting(db, EDIT_SNAPSHOT_KEY, JSON.stringify(snapshot));
+}
+
+/** true si la sesión en curso es una sesión ya terminada que se abrió para editarla. */
+export async function isEditingWorkout(db: Db, workoutId: number): Promise<boolean> {
+  return (await readEditSnapshot(db, workoutId)) !== null;
+}
+
+/**
+ * Descarta la sesión en curso. Una sesión nueva se borra. Una sesión ya terminada que se abrió
+ * para editar vuelve a quedar exactamente como estaba: se descartan los cambios, no la sesión.
+ */
+export async function discardWorkout(db: Db, workoutId: number): Promise<'deleted' | 'restored'> {
+  const snapshot = await readEditSnapshot(db, workoutId);
+  if (!snapshot) {
+    await deleteWorkout(db, workoutId);
+    return 'deleted';
+  }
+  await db.withTransactionAsync(async () => {
+    await db.runAsync(
+      `DELETE FROM sets WHERE workout_exercise_id IN
+         (SELECT id FROM workout_exercises WHERE workout_id = ?)`,
+      [workoutId],
+    );
+    await db.runAsync('DELETE FROM workout_exercises WHERE workout_id = ?', [workoutId]);
+    const insert = async (table: string, columns: string[], row: Row) =>
+      db.runAsync(
+        `INSERT INTO ${table} (${columns.join(', ')}) VALUES (${columns.map(() => '?').join(', ')})`,
+        columns.map((column) => row[column] ?? null),
+      );
+    for (const row of snapshot.exercises) await insert('workout_exercises', SNAPSHOT_EXERCISE_COLUMNS, row);
+    for (const row of snapshot.sets) await insert('sets', SNAPSHOT_SET_COLUMNS, row);
+    const { title, note, started_at: startedAt, finished_at: finishedAt } = snapshot.workout;
+    await db.runAsync(
+      'UPDATE workouts SET title = ?, note = ?, started_at = ?, finished_at = ? WHERE id = ?',
+      [title ?? null, note ?? null, startedAt ?? null, finishedAt ?? null, workoutId],
+    );
+    await setSetting(db, EDIT_SNAPSHOT_KEY, null);
+  });
+  return 'restored';
+}
 
 async function activeWorkoutId(db: Db): Promise<number | null> {
   const row = await db.getFirstAsync<{ id: number }>(
@@ -198,12 +296,18 @@ export async function finishWorkout(
     const workout = await getWorkout(db, workoutId);
     const empty =
       (remaining?.n ?? 0) === 0 && !workout?.title?.trim() && !workout?.note?.trim();
+    // Al guardar una edición la sesión conserva la hora en que terminó originalmente.
+    const snapshot = await readEditSnapshot(db, workoutId);
+    const finishedBefore = snapshot?.workout.finished_at;
     if (empty) {
       await deleteWorkout(db, workoutId);
       result = 'discarded';
     } else {
-      await updateWorkout(db, workoutId, { finishedAt: now.toISOString() });
+      await updateWorkout(db, workoutId, {
+        finishedAt: typeof finishedBefore === 'string' ? finishedBefore : now.toISOString(),
+      });
     }
+    if (snapshot) await setSetting(db, EDIT_SNAPSHOT_KEY, null);
   });
   return result;
 }
@@ -212,7 +316,12 @@ export async function finishWorkout(
 export async function reopenWorkout(db: Db, workoutId: number): Promise<void> {
   const active = await activeWorkoutId(db);
   if (active !== null && active !== workoutId) throw new Error(ACTIVE_ERROR);
-  await updateWorkout(db, workoutId, { finishedAt: null });
+  // Si ya está en curso no hay nada que reabrir (ni una versión terminada que guardar).
+  if (active === workoutId) return;
+  await db.withTransactionAsync(async () => {
+    await saveEditSnapshot(db, workoutId);
+    await updateWorkout(db, workoutId, { finishedAt: null });
+  });
 }
 
 export interface Routine {

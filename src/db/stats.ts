@@ -82,12 +82,14 @@ async function totalsForRange(db: Db, range: DateRange): Promise<RangeTotals> {
          WHERE we.workout_id = w.id AND s.done = 1))`,
     params,
   );
+  // Solo ejercicios con peso (mancuernas): el peso agregado a unas pull ups no es volumen.
   const volume = await db.getFirstAsync<{ v: number | null }>(
     `SELECT SUM(s.weight_kg * s.reps) AS v
      FROM sets s
      JOIN workout_exercises we ON we.id = s.workout_exercise_id
      JOIN workouts w ON w.id = we.workout_id
-     WHERE s.done = 1 AND s.weight_kg IS NOT NULL AND s.reps IS NOT NULL
+     JOIN exercises e ON e.id = we.exercise_id
+     WHERE s.done = 1 AND e.uses_weight = 1 AND s.weight_kg IS NOT NULL AND s.reps IS NOT NULL
        AND w.date >= ? AND w.date <= ?`,
     params,
   );

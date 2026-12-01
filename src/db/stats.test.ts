@@ -122,6 +122,29 @@ describe('getMonthComparison', () => {
     expect(reps[0]).toMatchObject({ key: expect.stringMatching(/^reps:\d+$/), current: 7, previous: 2 });
   });
 
+  it('el peso agregado en pull ups no entra al volumen; sus reps, medias incluidas, sí cuentan', async () => {
+    const db = await createMigratedTestDb();
+    await log(db, '2026-11-02', {
+      Biceps: [{ weightKg: 10, reps: 10 }],
+      'Pull ups': [{ weightKg: 10, reps: 8 }, { weightKg: 10, reps: 6.5 }, { reps: 10.5, bandReps: 1 }],
+      'Dead hang': [{ weightKg: 5, durationS: 30 }],
+    });
+    await log(db, '2026-10-02', { 'Pull ups': [{ weightKg: 20, reps: 5 }] });
+
+    const result = await getMonthComparison(db, '2026-11-29', '2026-11-29');
+    // Solo Biceps (usa peso): 10 × 10. Las pull ups con +10 kg habrían sumado 145 más.
+    expect(result.lines.find((l) => l.key === 'volume')).toMatchObject({ current: 100, previous: 0 });
+    const pullUps = result.lines.find((l) => l.label === 'Pull ups sin banda');
+    expect(pullUps).toMatchObject({ unit: 'reps', current: 25, previous: 5 });
+  });
+
+  it('sin ejercicios con peso, el peso agregado no hace aparecer la línea de volumen', async () => {
+    const db = await createMigratedTestDb();
+    await log(db, '2026-11-02', { 'Pull ups': [{ weightKg: 10, reps: 8 }] });
+    const result = await getMonthComparison(db, '2026-11-29', '2026-11-29');
+    expect(result.lines.map((l) => l.key)).not.toContain('volume');
+  });
+
   it('suma distancia y cae a minutos cuando no hay distancia, ordenado por nombre', async () => {
     const db = await createMigratedTestDb();
     await log(db, '2026-11-02', { Trote: [{ distanceKm: 5.1, durationS: 1700 }, { distanceKm: 0.3 }], Bici: [{ durationS: 2430 }] });
@@ -178,6 +201,13 @@ describe('getExerciseSeries', () => {
     expect(hang).toMatchObject({ bestDurationS: 60, totalDurationS: 90, bestReps: null });
     const run = (await getExerciseSeries(db, (await findExerciseByName(db, 'Trote'))!.id))[0];
     expect(run).toMatchObject({ distanceKm: 5, totalDurationS: 1710, paceSPerKm: 342 });
+  });
+
+  it('pull ups con peso agregado y medias reps', async () => {
+    const db = await createMigratedTestDb();
+    await log(db, '2026-11-01', { 'Pull ups': [{ weightKg: 10, reps: 11.5 }, { weightKg: 10, reps: 8 }, { reps: 10, bandReps: 0.5 }] });
+    const [point] = await getExerciseSeries(db, (await findExerciseByName(db, 'Pull ups'))!.id);
+    expect(point).toMatchObject({ sets: 3, reps: 29.5, bandReps: 0.5, bestReps: 11.5, topWeightKg: 10 });
   });
 });
 

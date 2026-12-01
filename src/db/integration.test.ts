@@ -2,8 +2,6 @@
  * Prueba de punta a punta con las notas reales del usuario: se importan y se comprueba que las
  * estadísticas y la sesión en curso dan lo mismo que el cálculo hecho a mano sobre esas notas.
  */
-import { readFileSync } from 'node:fs';
-
 import { describe, expect, it } from 'vitest';
 
 import { summarizeSets } from '@/domain/format';
@@ -14,10 +12,10 @@ import type { Db } from './database';
 import { findExerciseByName, listWorkoutDetails } from './repo';
 import { completeSet, finishWorkout, getActiveWorkout, listRoutines, startWorkout } from './session';
 import { getExerciseSeries, getMonthComparison, listExerciseSummaries } from './stats';
-import { createMigratedTestDb } from './testing';
+import { createMigratedTestDb, REAL_NOTES } from './testing';
 
 const TODAY = '2026-11-29';
-const NOTES = readFileSync(new URL('../domain/__fixtures__/notas.txt', import.meta.url), 'utf8');
+const NOTES = REAL_NOTES ?? '';
 
 async function importedDb(): Promise<Db> {
   const db = await createMigratedTestDb();
@@ -25,7 +23,7 @@ async function importedDb(): Promise<Db> {
   return db;
 }
 
-describe('historial real importado', () => {
+describe.skipIf(REAL_NOTES === null)('historial real importado', () => {
   it('la tarjeta mensual compara noviembre con octubre al mismo día', async () => {
     const db = await importedDb();
     const comparison = await getMonthComparison(db, TODAY, TODAY);

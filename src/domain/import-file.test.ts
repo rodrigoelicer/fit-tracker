@@ -1,10 +1,8 @@
-import { readFileSync } from 'node:fs';
-
 import { describe, expect, it } from 'vitest';
 
 import { exportBackup, parseBackup } from '@/db/backup';
 import { findExerciseByName, listExercises, listWorkoutDetails } from '@/db/repo';
-import { createMigratedTestDb } from '@/db/testing';
+import { createMigratedTestDb, REAL_NOTES } from '@/db/testing';
 
 import {
   formatImportFile,
@@ -16,7 +14,7 @@ import {
 import { applyImport, planImport } from './notes-import';
 import { parseNotes } from './notes-parser';
 
-const NOTES = readFileSync(new URL('./__fixtures__/notas.txt', import.meta.url), 'utf8');
+const NOTES = REAL_NOTES ?? '';
 
 function file(workouts: unknown, extra: Record<string, unknown> = {}): string {
   return JSON.stringify({ app: 'fit-tracker', type: 'import', version: 1, workouts, ...extra });
@@ -194,7 +192,7 @@ describe('parseImportFile', () => {
   });
 });
 
-describe('archivo generado desde las notas', () => {
+describe.skipIf(REAL_NOTES === null)('archivo generado desde las notas', () => {
   const generated = toImportFile(parseNotes(NOTES, '2026-11-29'));
   const text = formatImportFile(generated);
 

@@ -1,11 +1,11 @@
-import { readFileSync } from 'node:fs';
-
 import { describe, expect, it } from 'vitest';
+
+import { REAL_NOTES } from '@/db/testing';
 
 import { parseNotes, type ParsedDay } from './notes-parser';
 
 const TODAY = '2026-11-29';
-const fixture = readFileSync(new URL('./__fixtures__/notas.txt', import.meta.url), 'utf8');
+const fixture = REAL_NOTES ?? '';
 const result = parseNotes(fixture, TODAY);
 
 function day(date: string): ParsedDay {
@@ -20,7 +20,7 @@ function entry(date: string, rawName: string) {
   return found;
 }
 
-describe('parseNotes sobre las notas reales', () => {
+describe.skipIf(REAL_NOTES === null)('parseNotes sobre las notas reales', () => {
   it('lee 55 días únicos sin advertencias', () => {
     expect(result.days).toHaveLength(55);
     expect(new Set(result.days.map((d) => d.date)).size).toBe(55);

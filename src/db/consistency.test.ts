@@ -1,5 +1,3 @@
-import { readFileSync } from 'node:fs';
-
 import { describe, expect, it } from 'vitest';
 
 import { applyImport, planImport } from '@/domain/notes-import';
@@ -8,7 +6,7 @@ import { parseNotes } from '@/domain/notes-parser';
 import { getConsistency, type Consistency, type DayCell } from './consistency';
 import type { Db } from './database';
 import { addDayNote, addSet, addWorkoutExercise, createWorkout, findExerciseByName } from './repo';
-import { createMigratedTestDb } from './testing';
+import { createMigratedTestDb, REAL_NOTES } from './testing';
 
 // 2026-11-29 es domingo; la semana actual va del 23 al 29.
 const TODAY = '2026-11-29';
@@ -174,9 +172,9 @@ describe('getConsistency (casos armados)', () => {
   });
 });
 
-describe('getConsistency con el historial real', () => {
+describe.skipIf(REAL_NOTES === null)('getConsistency con el historial real', () => {
   it('coincide con el cálculo hecho a mano sobre las notas', async () => {
-    const notes = readFileSync(new URL('../domain/__fixtures__/notas.txt', import.meta.url), 'utf8');
+    const notes = REAL_NOTES ?? '';
     const db = await createMigratedTestDb();
     await applyImport(db, await planImport(db, parseNotes(notes, TODAY)));
     const result = await getConsistency(db, TODAY);

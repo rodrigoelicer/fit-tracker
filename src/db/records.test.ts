@@ -1,5 +1,3 @@
-import { readFileSync } from 'node:fs';
-
 import { describe, expect, it } from 'vitest';
 
 import { applyImport, planImport } from '@/domain/notes-import';
@@ -24,10 +22,10 @@ import {
   type NewExercise,
 } from './repo';
 import type { SetValues } from './types';
-import { createMigratedTestDb } from './testing';
+import { createMigratedTestDb, REAL_NOTES } from './testing';
 
 const TODAY = '2026-11-29';
-const NOTES = readFileSync(new URL('../domain/__fixtures__/notas.txt', import.meta.url), 'utf8');
+const NOTES = REAL_NOTES ?? '';
 
 const EMPTY: ExerciseBests = { weight: null, reps: null, duration: null, distance: null, pace: null };
 
@@ -265,7 +263,7 @@ describe('formato', () => {
   });
 });
 
-describe('historial real importado', () => {
+describe.skipIf(REAL_NOTES === null)('historial real importado', () => {
   async function importedDb(): Promise<Db> {
     const db = await createMigratedTestDb();
     await applyImport(db, await planImport(db, parseNotes(NOTES, TODAY)));

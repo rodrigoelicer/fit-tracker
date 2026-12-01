@@ -1,5 +1,3 @@
-import { readFileSync } from 'node:fs';
-
 import { describe, expect, it } from 'vitest';
 
 import type { Db } from '@/db/database';
@@ -11,14 +9,14 @@ import {
   listExercises,
   listWorkoutDetails,
 } from '@/db/repo';
-import { createMigratedTestDb } from '@/db/testing';
+import { createMigratedTestDb, REAL_NOTES } from '@/db/testing';
 
 import { summarizeSets } from './format';
 import { parseImportFile } from './import-file';
 import { applyImport, planImport } from './notes-import';
 import { parseNotes } from './notes-parser';
 
-const fixture = readFileSync(new URL('./__fixtures__/notas.txt', import.meta.url), 'utf8');
+const fixture = REAL_NOTES ?? '';
 const parsed = parseNotes(fixture, '2026-11-29');
 
 async function importFixture(): Promise<Db> {
@@ -55,7 +53,7 @@ async function sums(db: Db, from: string, to: string) {
   return { dates: dates?.n ?? 0, volume: volume?.v ?? 0, perExercise };
 }
 
-describe('importar las notas reales', () => {
+describe.skipIf(REAL_NOTES === null)('importar las notas reales', () => {
   it('crea 55 sesiones, 1 nota y solo las cinco máquinas nuevas', async () => {
     const db = await createMigratedTestDb();
     const plan = await planImport(db, parsed);

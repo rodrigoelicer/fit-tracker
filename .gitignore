@@ -43,3 +43,6 @@ example
 /android
 
 phone-notes/
+
+# Notas reales de entrenamiento: datos privados, solo en este equipo
+src/domain/__fixtures__/notas.txt

@@ -1,7 +1,19 @@
+import { existsSync, readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 
 import type { Db, SqlValue } from './database';
 import { migrate } from './schema';
+
+const REAL_NOTES_URL = new URL('../domain/__fixtures__/notas.txt', import.meta.url);
+
+/**
+ * Notas reales de entrenamiento del dueño de la app, contra las que se comprobaron a mano las
+ * estadísticas. Son datos privados y no se versionan: el archivo existe solo en su equipo. Las
+ * pruebas que lo necesitan usan `describe.skipIf(REAL_NOTES === null)`.
+ */
+export const REAL_NOTES: string | null = existsSync(REAL_NOTES_URL)
+  ? readFileSync(REAL_NOTES_URL, 'utf8')
+  : null;
 
 /** Base SQLite en memoria (node:sqlite) con la misma interfaz que usa la app. Solo para pruebas. */
 export function createTestDb(): Db {

@@ -87,15 +87,24 @@ const migration2: Migration = async (db) => {
 };
 
 /**
- * Nombres de ejercicios que pasaron al inglés: el anterior y el nuevo. Los cinco primeros son del
- * catálogo (que guarda el anterior como alias); el resto los crearon importaciones anteriores.
+ * Nombres de ejercicios que cambiaron: el anterior y el definitivo. Los nueve primeros van a un
+ * ejercicio del catálogo, que guarda el anterior como alias; el resto los crearon importaciones
+ * anteriores.
+ *
+ * Cada par apunta directo al nombre definitivo y ningún nombre nuevo es a la vez uno anterior: así
+ * una sola pasada termina en el nombre final, sea cual sea el nombre con que parte la base. Si un
+ * nombre cambia otra vez, se corrige el destino de sus pares en vez de agregar uno encadenado.
  */
 export const RENAMED_EXERCISES: readonly (readonly [string, string])[] = [
   ['Remo con mancuerna', 'Dumbbell row'],
-  ['Press de hombro', 'Shoulder press'],
+  ['Press de hombro', 'Dumbbell shoulder press'],
+  ['Shoulder press', 'Dumbbell shoulder press'],
   ['Sentadilla', 'Squats'],
   ['Trote', 'Running'],
   ['Bici', 'Indoor cycling'],
+  ['Biceps', 'Dumbbell curl'],
+  ['Triceps overhead', 'Overhead triceps extension'],
+  ['French press', 'Overhead triceps extension'],
   ['Aducción caderas', 'Hip adduction'],
   ['Contracción pierna sentado', 'Seated leg curl'],
   ['Extensión pierna', 'Leg extension'],
@@ -108,6 +117,7 @@ export const RENAMED_EXERCISES: readonly (readonly [string, string])[] = [
   ['Kickbacks polea', 'Cable kickbacks'],
   ['Front delts barra', 'Barbell front raise'],
   ['Barra abs', 'Hanging leg raises'],
+  ['Glute', 'Glute machine'],
 ];
 
 /**

@@ -25,7 +25,8 @@ export default function ProgressScreen() {
   const router = useRouter();
   const { colors } = useTheme();
   const [month, setMonth] = useState(todayIso());
-  const { data } = useQuery((db) => listExerciseSummaries(db));
+  // Por nombre, no por fecha: así cada ejercicio queda siempre en el mismo lugar de su grupo.
+  const { data } = useQuery((db) => listExerciseSummaries(db, 'name'));
   const withHistory = (data ?? []).filter((s) => s.sessions > 0);
 
   const open = (summary: ExerciseSummary) =>

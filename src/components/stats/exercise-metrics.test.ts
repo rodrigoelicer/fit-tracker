@@ -54,7 +54,7 @@ describe('pull ups con peso agregado y medias reps', () => {
   });
 
   it('con mancuernas todo sigue igual', () => {
-    const biceps: Exercise = { ...pullUps, name: 'Biceps', category: 'fuerza', usesWeight: true, usesBand: false };
+    const biceps: Exercise = { ...pullUps, name: 'Dumbbell curl', category: 'fuerza', usesWeight: true, usesBand: false };
     const p = point({ reps: 30, topWeightKg: 10, volumeKg: 300 });
     expect(buildMetrics(biceps, [p]).map((m) => m.key)).toEqual(['weight', 'volume']);
     expect(describeSession(biceps, p)).toBe('10 kg max · 300 kg volume');

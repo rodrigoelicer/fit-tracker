@@ -310,8 +310,18 @@ export interface ExerciseSummary {
   lastDate: string | null;
 }
 
-/** Todos los ejercicios: primero los que tienen historial (más reciente primero), luego el resto por nombre. */
-export async function listExerciseSummaries(db: Db): Promise<ExerciseSummary[]> {
+export type ExerciseSummaryOrder = 'recent' | 'name';
+
+/**
+ * Todos los ejercicios con sus sesiones y la última fecha. Con `recent` (el orden por omisión, el
+ * del selector de ejercicios) van primero los que tienen historial, el más reciente primero, y luego
+ * el resto por nombre. Con `name` (la pestaña de progreso) van todos por nombre, sin distinguir
+ * mayúsculas.
+ */
+export async function listExerciseSummaries(
+  db: Db,
+  order: ExerciseSummaryOrder = 'recent',
+): Promise<ExerciseSummary[]> {
   const exercises = await listExercises(db);
   const rows = await db.getAllAsync<{ exerciseId: number; sessions: number; lastDate: string }>(
     `SELECT we.exercise_id AS exerciseId, COUNT(DISTINCT w.id) AS sessions, MAX(w.date) AS lastDate
@@ -327,6 +337,7 @@ export async function listExerciseSummaries(db: Db): Promise<ExerciseSummary[]> 
     sessions: history.get(exercise.id)?.sessions ?? 0,
     lastDate: history.get(exercise.id)?.lastDate ?? null,
   }));
+  if (order === 'name') return summaries.sort((a, b) => byName(a.exercise, b.exercise));
   return summaries.sort((a, b) => {
     if (a.lastDate && b.lastDate) {
       if (a.lastDate !== b.lastDate) return a.lastDate < b.lastDate ? 1 : -1;

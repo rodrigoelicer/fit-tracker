@@ -77,10 +77,14 @@ describe.skipIf(REAL_NOTES === null)('importar las notas reales', () => {
     const names = (await listExercises(db)).map((e) => e.name);
     expect(names).toHaveLength(19);
     // Los alias y los nombres anteriores del catálogo quedan en el ejercicio con el nombre en inglés.
-    for (const alias of ['Hombro', 'Espalda', 'Triceps', 'Sentadilla', 'Trote', 'Bici', 'Pulls ups', 'Dead hangs', 'City 10K 2026']) {
+    for (const alias of ['Hombro', 'Espalda', 'Biceps', 'Triceps', 'Triceps overhead', 'Sentadilla', 'Trote', 'Bici', 'Pulls ups', 'Dead hangs', 'City 10K 2026']) {
       expect(names).not.toContain(alias);
     }
-    expect(names).toEqual(expect.arrayContaining(['Shoulder press', 'Dumbbell row', 'Squats', 'Running']));
+    expect(names).toEqual(
+      expect.arrayContaining([
+        'Dumbbell shoulder press', 'Dumbbell row', 'Squats', 'Running', 'Dumbbell curl', 'Overhead triceps extension',
+      ]),
+    );
     expect(await listDayNotes(db)).toMatchObject([{ date: '2026-08-10', text: 'Sore knee' }]);
   });
 
@@ -246,7 +250,7 @@ describe('importar dificultad, medias repeticiones y peso agregado', () => {
     expect(workout.exercises.map((e) => [e.exercise.name, e.label, e.difficulty])).toEqual([
       ['Pull ups', null, 9],
       ['Push ups', null, 8.5],
-      ['Biceps', null, null],
+      ['Dumbbell curl', null, null],
       ['Plancha lastre', null, null],
       ['Pull ups', 'banda negra', null],
     ]);

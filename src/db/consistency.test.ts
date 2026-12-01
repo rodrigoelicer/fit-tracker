@@ -48,17 +48,17 @@ describe('getConsistency (casos armados)', () => {
   it('la categoría dominante es la que tiene más series hechas', async () => {
     const db = await createMigratedTestDb();
     await seed(db, [
-      { date: '2026-11-24', exercises: [['Biceps', 2], ['Pull ups', 5]] },
+      { date: '2026-11-24', exercises: [['Dumbbell curl', 2], ['Pull ups', 5]] },
     ]);
     const result = await getConsistency(db, TODAY, 2);
-    expect(cell(result, '2026-11-24')).toMatchObject({ category: 'calistenia', summary: 'Biceps · Pull ups' });
+    expect(cell(result, '2026-11-24')).toMatchObject({ category: 'calistenia', summary: 'Dumbbell curl · Pull ups' });
     expect(result.byCategory).toEqual({ fuerza: 0, calistenia: 1, cardio: 0, otro: 0 });
   });
 
   it('cuenta las series de todas las sesiones del día', async () => {
     const db = await createMigratedTestDb();
     const [first] = await seed(db, [
-      { date: '2026-11-24', exercises: [['Biceps', 2]] },
+      { date: '2026-11-24', exercises: [['Dumbbell curl', 2]] },
       { date: '2026-11-24', exercises: [['Push ups', 3]] },
     ]);
     const result = await getConsistency(db, TODAY, 2);
@@ -87,12 +87,12 @@ describe('getConsistency (casos armados)', () => {
   it('las series planificadas no cuentan', async () => {
     const db = await createMigratedTestDb();
     await seed(db, [
-      { date: '2026-11-24', finished: false, exercises: [['Biceps', 0, 3]] },
-      { date: '2026-11-25', exercises: [['Biceps', 1, 0], ['Running', 0, 4]] },
+      { date: '2026-11-24', finished: false, exercises: [['Dumbbell curl', 0, 3]] },
+      { date: '2026-11-25', exercises: [['Dumbbell curl', 1, 0], ['Running', 0, 4]] },
     ]);
     const result = await getConsistency(db, TODAY, 2);
     expect(cell(result, '2026-11-24')).toMatchObject({ category: null, workoutId: null });
-    expect(cell(result, '2026-11-25')).toMatchObject({ category: 'fuerza', summary: 'Biceps' });
+    expect(cell(result, '2026-11-25')).toMatchObject({ category: 'fuerza', summary: 'Dumbbell curl' });
   });
 
   it('una sesión en curso con una serie hecha cuenta', async () => {
@@ -105,8 +105,8 @@ describe('getConsistency (casos armados)', () => {
   it('los días después de hoy son futuros y vacíos; las semanas empiezan el lunes', async () => {
     const db = await createMigratedTestDb();
     await seed(db, [
-      { date: '2026-11-22', exercises: [['Biceps', 1]] }, // domingo: semana anterior
-      { date: '2026-11-23', exercises: [['Biceps', 1]] }, // lunes: semana actual
+      { date: '2026-11-22', exercises: [['Dumbbell curl', 1]] }, // domingo: semana anterior
+      { date: '2026-11-23', exercises: [['Dumbbell curl', 1]] }, // lunes: semana actual
     ]);
     const result = await getConsistency(db, '2026-11-25', 2); // miércoles
     expect(result.weeks.map((week) => week.monday)).toEqual(['2026-11-16', '2026-11-23']);
@@ -121,7 +121,7 @@ describe('getConsistency (casos armados)', () => {
 
   it('una sesión futura no se cuenta', async () => {
     const db = await createMigratedTestDb();
-    await seed(db, [{ date: '2026-11-27', exercises: [['Biceps', 1]] }]);
+    await seed(db, [{ date: '2026-11-27', exercises: [['Dumbbell curl', 1]] }]);
     const result = await getConsistency(db, '2026-11-25', 2);
     expect(result.trainedDays).toBe(0);
   });
@@ -129,21 +129,21 @@ describe('getConsistency (casos armados)', () => {
   it('la racha cuenta semanas seguidas y tolera la semana actual vacía', async () => {
     const db = await createMigratedTestDb();
     await seed(db, [
-      { date: '2026-11-03', exercises: [['Biceps', 1]] }, // semana del 2
-      { date: '2026-11-10', exercises: [['Biceps', 1]] }, // semana del 9
-      { date: '2026-11-17', exercises: [['Biceps', 1]] }, // semana del 16
+      { date: '2026-11-03', exercises: [['Dumbbell curl', 1]] }, // semana del 2
+      { date: '2026-11-10', exercises: [['Dumbbell curl', 1]] }, // semana del 9
+      { date: '2026-11-17', exercises: [['Dumbbell curl', 1]] }, // semana del 16
     ]);
     // Semana actual (23) vacía: la racha termina en la anterior.
     expect((await getConsistency(db, TODAY, 5)).streakWeeks).toBe(3);
 
-    await seed(db, [{ date: '2026-11-24', exercises: [['Biceps', 1]] }]);
+    await seed(db, [{ date: '2026-11-24', exercises: [['Dumbbell curl', 1]] }]);
     expect((await getConsistency(db, TODAY, 5)).streakWeeks).toBe(4);
 
     // Un hueco corta la racha.
     const gap = await createMigratedTestDb();
     await seed(gap, [
-      { date: '2026-11-10', exercises: [['Biceps', 1]] },
-      { date: '2026-11-24', exercises: [['Biceps', 1]] },
+      { date: '2026-11-10', exercises: [['Dumbbell curl', 1]] },
+      { date: '2026-11-24', exercises: [['Dumbbell curl', 1]] },
     ]);
     expect((await getConsistency(gap, TODAY, 5)).streakWeeks).toBe(1);
     expect((await getConsistency(await createMigratedTestDb(), TODAY, 5)).streakWeeks).toBe(0);
@@ -152,10 +152,10 @@ describe('getConsistency (casos armados)', () => {
   it('el promedio es días entrenados por semana con un decimal', async () => {
     const db = await createMigratedTestDb();
     await seed(db, [
-      { date: '2026-11-16', exercises: [['Biceps', 1]] },
-      { date: '2026-11-17', exercises: [['Biceps', 1]] },
-      { date: '2026-11-18', exercises: [['Biceps', 1]] },
-      { date: '2026-11-24', exercises: [['Biceps', 1]] },
+      { date: '2026-11-16', exercises: [['Dumbbell curl', 1]] },
+      { date: '2026-11-17', exercises: [['Dumbbell curl', 1]] },
+      { date: '2026-11-18', exercises: [['Dumbbell curl', 1]] },
+      { date: '2026-11-24', exercises: [['Dumbbell curl', 1]] },
     ]);
     const result = await getConsistency(db, TODAY, 3);
     expect(result.trainedDays).toBe(4);

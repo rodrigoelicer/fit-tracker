@@ -36,7 +36,7 @@ function counting(db: Db): { db: Db; count: () => number; reset: () => void } {
 /** Dos años de entrenamiento: fuerza, calistenia y trote alternados, unos 4 días por semana. */
 async function seedTwoYears(db: Db, lastDay: string): Promise<number> {
   const id = async (name: string) => (await findExerciseByName(db, name))!.id;
-  const strength = [await id('Biceps'), await id('Hammer curls'), await id('Triceps overhead')];
+  const strength = [await id('Dumbbell curl'), await id('Hammer curls'), await id('Overhead triceps extension')];
   const calisthenics = [await id('Pull ups'), await id('Push ups')];
   const run = await id('Running');
   let workouts = 0;
@@ -105,7 +105,7 @@ describe('historial de dos años', () => {
     expect(routines.length).toBeGreaterThan(0);
     expect(routineQueries).toBeLessThanOrEqual(4);
 
-    const biceps = (await findExerciseByName(base, 'Biceps'))!;
+    const biceps = (await findExerciseByName(base, 'Dumbbell curl'))!;
     const [series, seriesQueries] = await measure(() => getExerciseSeries(db, biceps.id));
     expect(series.length).toBeGreaterThan(100);
     expect(seriesQueries).toBeLessThanOrEqual(3);
@@ -152,7 +152,7 @@ describe('cambios de año', () => {
 describe('sesión que cruza la medianoche', () => {
   it('queda completa en el día en que empezó', async () => {
     const db = await createMigratedTestDb();
-    const biceps = (await findExerciseByName(db, 'Biceps'))!;
+    const biceps = (await findExerciseByName(db, 'Dumbbell curl'))!;
     const started = new Date(2026, 10, 29, 23, 50); // 29 de noviembre, 23:50 hora local
     const afterMidnight = new Date(2026, 10, 30, 0, 20);
 

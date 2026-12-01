@@ -135,7 +135,7 @@ importa nada y se listan todos los problemas con su ubicación.
     {
       "date": "2026-11-27",
       "exercises": [
-        { "name": "Biceps", "sets": [{ "weightKg": 10, "reps": 10 }, { "weightKg": 10, "reps": 8 }] },
+        { "name": "Dumbbell curl", "sets": [{ "weightKg": 10, "reps": 10 }, { "weightKg": 10, "reps": 8 }] },
         { "name": "Pull ups", "sets": [{ "reps": 9, "bandReps": 1 }] },
         { "name": "Running", "label": "cerro", "sets": [{ "distanceKm": 5, "durationS": 1500 }] }
       ]
@@ -150,9 +150,9 @@ importa nada y se listan todos los problemas con su ubicación.
   (lista de textos). Puede ir sin ejercicios si tiene `title` o `notes`.
 - **Ejercicio**: `name` y `sets`; opcionales `label`, un texto libre para esa sesión, y
   `difficulty`, la dificultad percibida (más de 0 y hasta 10, admite decimales). Valen los
-  nombres y alias del catálogo ("Triceps" es "Triceps overhead"); los nombres anteriores en
-  español siguen valiendo como alias ("Trote" es "Running", "Bici" es "Indoor cycling"). Un nombre
-  que no exista se crea.
+  nombres y alias del catálogo ("Triceps" es "Overhead triceps extension"); los nombres
+  anteriores en español siguen valiendo como alias ("Trote" es "Running", "Bici" es "Indoor
+  cycling"). Un nombre que no exista se crea.
 - **Serie**: al menos uno de `weightKg` (peso por mancuerna; en ejercicios con el peso del cuerpo,
   como pull ups, es el peso agregado), `reps`, `bandReps` (repeticiones con banda; las dos pueden
   terminar en .5), `durationS` (segundos) y `distanceKm`.

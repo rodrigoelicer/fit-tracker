@@ -169,10 +169,10 @@ describe('parseImportFile', () => {
 
     expect(await findExerciseByName(db, 'Caminata')).toMatchObject({ kind: 'cardio', category: 'cardio' });
     const [workout] = await listWorkoutDetails(db);
-    // El alias del catálogo sigue valiendo: "Triceps" es "Triceps overhead".
+    // El alias del catálogo sigue valiendo: "Triceps" es "Overhead triceps extension".
     expect(workout.exercises.map((e) => [e.exercise.name, e.label])).toEqual([
       ['Caminata', null],
-      ['Triceps overhead', null],
+      ['Overhead triceps extension', null],
     ]);
   });
 
@@ -199,12 +199,13 @@ describe.skipIf(REAL_NOTES === null)('archivo generado desde las notas', () => {
   it('es JSON válido con una línea por ejercicio y los nombres definitivos', () => {
     expect(JSON.parse(text)).toEqual(generated);
     expect(text).toContain(
-      '        { "name": "Biceps", "sets": [{ "weightKg": 10, "reps": 10 }, { "weightKg": 10, "reps": 10 }, { "weightKg": 10, "reps": 10 }] }',
+      '        { "name": "Dumbbell curl", "sets": [{ "weightKg": 10, "reps": 10 }, { "weightKg": 10, "reps": 10 }, { "weightKg": 10, "reps": 10 }] }',
     );
     expect(text).toContain('      "title": "Gym - legs",\n      "exercises": []');
     const names = new Set(generated.workouts.flatMap((w) => w.exercises.map((e) => e.name)));
-    expect(names.has('Triceps overhead')).toBe(true);
+    expect(names.has('Overhead triceps extension')).toBe(true);
     expect(names.has('Triceps')).toBe(false);
+    expect(names.has('Triceps overhead')).toBe(false);
   });
 
   it('importarlo deja la base igual que importar las notas', async () => {

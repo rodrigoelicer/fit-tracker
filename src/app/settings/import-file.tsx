@@ -32,7 +32,7 @@ const EXAMPLE = `{
     {
       "date": "2026-11-27",
       "exercises": [
-        { "name": "Biceps", "sets": [
+        { "name": "Dumbbell curl", "sets": [
           { "weightKg": 10, "reps": 10 },
           { "weightKg": 10, "reps": 8 }
         ] },

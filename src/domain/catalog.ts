@@ -27,12 +27,12 @@ function dumbbell(name: string, aliases: string[] = []): CatalogEntry {
 
 /** Ejercicios que el usuario ya hace, con sus descansos habituales. Se siembran al crear la base. */
 export const CATALOG: CatalogEntry[] = [
-  dumbbell('Biceps'),
-  dumbbell('Hammer curls'),
-  dumbbell('Triceps overhead', ['Triceps']),
+  dumbbell('Dumbbell curl', ['Biceps', 'Biceps mancuernas']),
+  dumbbell('Hammer curls', ['Inclined hammer curl']),
+  dumbbell('Overhead triceps extension', ['Triceps', 'Triceps overhead', 'French press']),
   dumbbell('Reverse wrist curl'),
   dumbbell('Lateral raises'),
-  dumbbell('Shoulder press', ['Press de hombro', 'Hombro']),
+  dumbbell('Dumbbell shoulder press', ['Hombro', 'Press de hombro', 'Shoulder press', 'Press hombro mancs']),
   dumbbell('Dumbbell row', ['Remo con mancuerna', 'Espalda']),
   dumbbell('Squats', ['Sentadilla', 'Squat', 'Sentadillas']),
   {

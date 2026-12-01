@@ -52,3 +52,28 @@ export async function createMigratedTestDb(): Promise<Db> {
   await migrate(db);
   return db;
 }
+
+/**
+ * Ejercicios que la app sembraba con el esquema 2 y que hoy el catálogo siembra con otro nombre: el
+ * nombre de entonces y el de hoy. Sirven para armar una base o un respaldo como los dejaba esa versión.
+ */
+export const SCHEMA_2_CATALOG_NAMES: readonly (readonly [string, string])[] = [
+  ['Biceps', 'Dumbbell curl'],
+  ['Triceps overhead', 'Overhead triceps extension'],
+  ['Press de hombro', 'Dumbbell shoulder press'],
+  ['Remo con mancuerna', 'Dumbbell row'],
+  ['Sentadilla', 'Squats'],
+  ['Trote', 'Running'],
+  ['Bici', 'Indoor cycling'],
+];
+
+/** Base en el esquema 2 con el catálogo tal como lo sembraba la app con ese esquema. */
+export async function createSchema2TestDb(): Promise<Db> {
+  const db = createTestDb();
+  await migrate(db, 2);
+  for (const [then, now] of SCHEMA_2_CATALOG_NAMES) {
+    const { changes } = await db.runAsync('UPDATE exercises SET name = ? WHERE name = ?', [then, now]);
+    if (changes !== 1) throw new Error(`${now} no está en el catálogo`);
+  }
+  return db;
+}

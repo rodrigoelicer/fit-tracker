@@ -276,8 +276,8 @@ describe.skipIf(REAL_NOTES === null)('historial real importado', () => {
     return { found, list, brief: list.map((e) => [e.date, e.metric, e.value, e.previous]) };
   }
 
-  it('Biceps: tres récords de peso', async () => {
-    const { brief } = await events(await importedDb(), 'Biceps');
+  it('Dumbbell curl: tres récords de peso', async () => {
+    const { brief } = await events(await importedDb(), 'Dumbbell curl');
     expect(brief).toEqual([
       ['2026-07-26', 'weight', 8, 4.5],
       ['2026-09-07', 'weight', 9, 8],
@@ -285,8 +285,8 @@ describe.skipIf(REAL_NOTES === null)('historial real importado', () => {
     ]);
   });
 
-  it('Triceps overhead: el último es el del 18 de noviembre', async () => {
-    const { list } = await events(await importedDb(), 'Triceps overhead');
+  it('Overhead triceps extension: el último es el del 18 de noviembre', async () => {
+    const { list } = await events(await importedDb(), 'Overhead triceps extension');
     expect(list.at(-1)).toMatchObject({ date: '2026-11-18', metric: 'weight', value: 11.5, previous: 10 });
   });
 
@@ -313,7 +313,7 @@ describe.skipIf(REAL_NOTES === null)('historial real importado', () => {
 
   it('los mejores actuales', async () => {
     const db = await importedDb();
-    const biceps = (await findExerciseByName(db, 'Biceps'))!;
+    const biceps = (await findExerciseByName(db, 'Dumbbell curl'))!;
     const pullUps = (await findExerciseByName(db, 'Pull ups'))!;
     expect((await getExerciseBests(db, biceps.id)).weight).toBe(10);
     expect((await getExerciseBests(db, pullUps.id)).reps).toBe(11);

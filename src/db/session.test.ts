@@ -49,7 +49,7 @@ const NOW = new Date(2026, 10, 29, 18, 30);
 describe('startWorkout', () => {
   it('crea la sesión de hoy con fuente app y una serie vacía si no hay historial', async () => {
     const db = await createMigratedTestDb();
-    const biceps = await ex(db, 'Biceps');
+    const biceps = await ex(db, 'Dumbbell curl');
     const id = await startWorkout(db, { exerciseIds: [biceps.id], now: NOW });
     const detail = (await getWorkoutDetail(db, id))!;
     expect(detail).toMatchObject({ date: '2026-11-29', source: 'app', finishedAt: null });
@@ -61,19 +61,19 @@ describe('startWorkout', () => {
 
   it('precarga series planificadas desde la última sesión de cada ejercicio', async () => {
     const db = await createMigratedTestDb();
-    await pastWorkout(db, '2026-11-01', ['Biceps'], { values: { Biceps: [{ weightKg: 8, reps: 12 }] } });
-    await pastWorkout(db, '2026-11-20', ['Biceps', 'Pull ups'], {
+    await pastWorkout(db, '2026-11-01', ['Dumbbell curl'], { values: { 'Dumbbell curl': [{ weightKg: 8, reps: 12 }] } });
+    await pastWorkout(db, '2026-11-20', ['Dumbbell curl', 'Pull ups'], {
       values: {
-        Biceps: [{ weightKg: 10, reps: 10 }, { weightKg: 10, reps: 9 }],
+        'Dumbbell curl': [{ weightKg: 10, reps: 10 }, { weightKg: 10, reps: 9 }],
         'Pull ups': [{ reps: 6, bandReps: 3 }],
       },
     });
-    const biceps = await ex(db, 'Biceps');
+    const biceps = await ex(db, 'Dumbbell curl');
     const pullUps = await ex(db, 'Pull ups');
     const dead = await ex(db, 'Dead hang');
     const id = await startWorkout(db, { exerciseIds: [biceps.id, pullUps.id, dead.id], now: NOW });
     const detail = (await getWorkoutDetail(db, id))!;
-    expect(detail.exercises.map((e) => e.exercise.name)).toEqual(['Biceps', 'Pull ups', 'Dead hang']);
+    expect(detail.exercises.map((e) => e.exercise.name)).toEqual(['Dumbbell curl', 'Pull ups', 'Dead hang']);
     expect(detail.exercises[0].sets.map((s) => [s.weightKg, s.reps, s.done])).toEqual([
       [10, 10, false],
       [10, 9, false],
@@ -117,7 +117,7 @@ describe('startWorkout', () => {
   it('copia título y ejercicios (sin etiquetas) desde otra sesión', async () => {
     const db = await createMigratedTestDb();
     const source = await createWorkout(db, { date: '2026-11-10', title: 'Brazos', finishedAt: 'x' });
-    const biceps = await ex(db, 'Biceps');
+    const biceps = await ex(db, 'Dumbbell curl');
     const running = await ex(db, 'Running');
     const we1 = await addWorkoutExercise(db, source, running.id, 'Maratón');
     await addSet(db, we1, { distanceKm: 5 });
@@ -130,7 +130,7 @@ describe('startWorkout', () => {
     expect(detail.date).toBe('2026-11-12');
     expect(detail.exercises.map((e) => [e.exercise.name, e.label])).toEqual([
       ['Running', null],
-      ['Biceps', null],
+      ['Dumbbell curl', null],
     ]);
     expect(detail.exercises[0].sets[0]).toMatchObject({ distanceKm: 5, done: false });
   });
@@ -146,7 +146,7 @@ describe('getActiveWorkout', () => {
   it('devuelve la sesión sin terminar o null', async () => {
     const db = await createMigratedTestDb();
     expect(await getActiveWorkout(db)).toBeNull();
-    await pastWorkout(db, '2026-11-01', ['Biceps']);
+    await pastWorkout(db, '2026-11-01', ['Dumbbell curl']);
     expect(await getActiveWorkout(db)).toBeNull();
     const id = await startWorkout(db, { now: NOW });
     expect((await getActiveWorkout(db))?.id).toBe(id);
@@ -156,10 +156,10 @@ describe('getActiveWorkout', () => {
 describe('lastPerformedSets', () => {
   it('toma la sesión más reciente con series hechas y respeta la exclusión', async () => {
     const db = await createMigratedTestDb();
-    const biceps = await ex(db, 'Biceps');
-    await pastWorkout(db, '2026-11-01', ['Biceps'], { values: { Biceps: [{ weightKg: 8, reps: 12 }] } });
-    const latest = await pastWorkout(db, '2026-11-20', ['Biceps'], {
-      values: { Biceps: [{ weightKg: 10, reps: 10 }] },
+    const biceps = await ex(db, 'Dumbbell curl');
+    await pastWorkout(db, '2026-11-01', ['Dumbbell curl'], { values: { 'Dumbbell curl': [{ weightKg: 8, reps: 12 }] } });
+    const latest = await pastWorkout(db, '2026-11-20', ['Dumbbell curl'], {
+      values: { 'Dumbbell curl': [{ weightKg: 10, reps: 10 }] },
     });
     // Sesión más nueva con solo una serie planificada: no cuenta.
     const planned = await createWorkout(db, { date: '2026-11-25' });
@@ -180,7 +180,7 @@ describe('lastPerformedSets', () => {
 describe('series de la sesión', () => {
   it('addPlannedSet copia la última serie; completeSet y uncompleteSet cambian el estado', async () => {
     const db = await createMigratedTestDb();
-    const id = await startWorkout(db, { exerciseIds: [(await ex(db, 'Biceps')).id], now: NOW });
+    const id = await startWorkout(db, { exerciseIds: [(await ex(db, 'Dumbbell curl')).id], now: NOW });
     const we = (await getWorkoutDetail(db, id))!.exercises[0];
     const first = we.sets[0].id;
 
@@ -216,7 +216,7 @@ describe('series de la sesión', () => {
 describe('finishWorkout', () => {
   it('descarta una sesión vacía', async () => {
     const db = await createMigratedTestDb();
-    const id = await startWorkout(db, { exerciseIds: [(await ex(db, 'Biceps')).id], now: NOW });
+    const id = await startWorkout(db, { exerciseIds: [(await ex(db, 'Dumbbell curl')).id], now: NOW });
     expect(await finishWorkout(db, id, NOW)).toBe('discarded');
     expect(await getWorkout(db, id)).toBeNull();
     expect(await getActiveWorkout(db)).toBeNull();
@@ -225,7 +225,7 @@ describe('finishWorkout', () => {
   it('quita lo planificado y termina si queda algo', async () => {
     const db = await createMigratedTestDb();
     const id = await startWorkout(db, {
-      exerciseIds: [(await ex(db, 'Biceps')).id, (await ex(db, 'Pull ups')).id],
+      exerciseIds: [(await ex(db, 'Dumbbell curl')).id, (await ex(db, 'Pull ups')).id],
       now: NOW,
     });
     const detail = (await getWorkoutDetail(db, id))!;
@@ -250,12 +250,12 @@ describe('finishWorkout', () => {
 describe('reopenWorkout', () => {
   it('reabre una sesión terminada, salvo que haya otra en curso', async () => {
     const db = await createMigratedTestDb();
-    const past = await pastWorkout(db, '2026-11-01', ['Biceps']);
+    const past = await pastWorkout(db, '2026-11-01', ['Dumbbell curl']);
     await reopenWorkout(db, past);
     expect((await getWorkout(db, past))?.finishedAt).toBeNull();
     await reopenWorkout(db, past); // ella misma está activa: no falla
 
-    const other = await pastWorkout(db, '2026-11-02', ['Biceps']);
+    const other = await pastWorkout(db, '2026-11-02', ['Dumbbell curl']);
     await expect(reopenWorkout(db, other)).rejects.toThrow('A workout is already in progress');
   });
 });
@@ -263,20 +263,20 @@ describe('reopenWorkout', () => {
 describe('listRoutines', () => {
   it('agrupa sesiones con los mismos ejercicios en distinto orden', async () => {
     const db = await createMigratedTestDb();
-    await pastWorkout(db, '2026-11-01', ['Biceps', 'Pull ups'], { title: 'Brazos' });
-    const latest = await pastWorkout(db, '2026-11-15', ['Pull ups', 'Biceps'], { title: 'Brazos y espalda' });
+    await pastWorkout(db, '2026-11-01', ['Dumbbell curl', 'Pull ups'], { title: 'Brazos' });
+    const latest = await pastWorkout(db, '2026-11-15', ['Pull ups', 'Dumbbell curl'], { title: 'Brazos y espalda' });
     await pastWorkout(db, '2026-11-10', ['Squats']);
     await createWorkout(db, { date: '2026-11-20', finishedAt: 'x' }); // sin ejercicios
     await startWorkout(db, { exerciseIds: [(await ex(db, 'Running')).id], now: NOW }); // en curso
 
     const routines = await listRoutines(db);
     expect(routines).toHaveLength(2);
-    const biceps = (await ex(db, 'Biceps')).id;
+    const biceps = (await ex(db, 'Dumbbell curl')).id;
     const pullUps = (await ex(db, 'Pull ups')).id;
     expect(routines[0]).toEqual({
       key: [biceps, pullUps].sort((a, b) => a - b).join('-'),
       exerciseIds: [pullUps, biceps],
-      exerciseNames: ['Pull ups', 'Biceps'],
+      exerciseNames: ['Pull ups', 'Dumbbell curl'],
       title: 'Brazos y espalda',
       lastWorkoutId: latest,
       lastDate: '2026-11-15',

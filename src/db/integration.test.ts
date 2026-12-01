@@ -57,14 +57,14 @@ describe.skipIf(REAL_NOTES === null)('historial real importado', () => {
 
   it('la serie por ejercicio muestra el progreso desde julio', async () => {
     const db = await importedDb();
-    const biceps = (await findExerciseByName(db, 'Biceps'))!;
+    const biceps = (await findExerciseByName(db, 'Dumbbell curl'))!;
     const series = await getExerciseSeries(db, biceps.id);
     expect(series).toHaveLength(30);
     expect(series[0]).toMatchObject({ date: '2026-07-23', topWeightKg: 4.5, volumeKg: 135 });
     expect(series.at(-1)).toMatchObject({ date: '2026-11-27', topWeightKg: 10, volumeKg: 300 });
 
-    // "Triceps" de julio y agosto es el mismo ejercicio que "Triceps overhead".
-    const triceps = (await findExerciseByName(db, 'Triceps overhead'))!;
+    // "Triceps" de julio y agosto y "Triceps overhead" de después son el mismo ejercicio.
+    const triceps = (await findExerciseByName(db, 'Overhead triceps extension'))!;
     const tricepsSeries = await getExerciseSeries(db, triceps.id);
     expect(tricepsSeries[0]).toMatchObject({ date: '2026-07-23', topWeightKg: 2.5 });
     expect(tricepsSeries.at(-1)).toMatchObject({ date: '2026-11-27', topWeightKg: 11.5 });
@@ -87,8 +87,8 @@ describe.skipIf(REAL_NOTES === null)('historial real importado', () => {
       const entry = workout.exercises.find((e) => e.exercise.name === name)!;
       return summarizeSets(entry.sets, entry.exercise);
     };
-    expect(summaryOf('2026-11-27', 'Triceps overhead')).toBe('11.5 kg ×10 ×3');
-    expect(summaryOf('2026-10-11', 'Biceps')).toBe('9 kg ×10 ×2 · 10 kg ×10 ×1');
+    expect(summaryOf('2026-11-27', 'Overhead triceps extension')).toBe('11.5 kg ×10 ×3');
+    expect(summaryOf('2026-10-11', 'Dumbbell curl')).toBe('9 kg ×10 ×2 · 10 kg ×10 ×1');
     expect(summaryOf('2026-10-12', 'Pull ups')).toBe('10 - 6 (+3) - 5 (+3) - (+9) - (+6)');
     expect(summaryOf('2026-09-12', 'Push ups')).toBe('×10 ×3');
     expect(summaryOf('2026-09-06', 'Glute')).toBe('35 kg');
@@ -100,7 +100,7 @@ describe.skipIf(REAL_NOTES === null)('historial real importado', () => {
     const db = await importedDb();
     const routines = await listRoutines(db, 6);
     expect(routines.slice(0, 3).map((r) => [r.exerciseNames, r.lastDate, r.timesDone])).toEqual([
-      [['Biceps', 'Hammer curls', 'Triceps overhead', 'Reverse wrist curl'], '2026-11-27', 5],
+      [['Dumbbell curl', 'Hammer curls', 'Overhead triceps extension', 'Reverse wrist curl'], '2026-11-27', 5],
       [['Pull ups', 'Push ups', 'Dead hang'], '2026-11-26', 5],
       [['Running'], '2026-11-24', 8],
     ]);

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { Db } from './database';
-import { addSet, addWorkoutExercise, createWorkout, findExerciseByName } from './repo';
+import { addSet, addWorkoutExercise, createExercise, createWorkout, findExerciseByName } from './repo';
 import { startWorkout } from './session';
 import {
   comparisonRanges,
@@ -69,14 +69,14 @@ describe('getMonthComparison', () => {
 
   it('cuenta días y volumen, e ignora series planificadas y fechas fuera de rango', async () => {
     const db = await createMigratedTestDb();
-    await log(db, '2026-11-03', { Biceps: [{ weightKg: 10, reps: 10 }, { weightKg: 10.7, reps: 10 }] });
+    await log(db, '2026-11-03', { 'Dumbbell curl': [{ weightKg: 10, reps: 10 }, { weightKg: 10.7, reps: 10 }] });
     await log(db, '2026-11-03', { 'Hammer curls': [{ weightKg: 5, reps: 10 }] }); // mismo día
-    await log(db, '2026-11-20', { Biceps: [{ weightKg: 12, reps: 5 }] });
-    await log(db, '2026-10-05', { Biceps: [{ weightKg: 10, reps: 10 }] });
-    await log(db, '2026-10-30', { Biceps: [{ weightKg: 10, reps: 10 }] }); // fuera del rango parcial
+    await log(db, '2026-11-20', { 'Dumbbell curl': [{ weightKg: 12, reps: 5 }] });
+    await log(db, '2026-10-05', { 'Dumbbell curl': [{ weightKg: 10, reps: 10 }] });
+    await log(db, '2026-10-30', { 'Dumbbell curl': [{ weightKg: 10, reps: 10 }] }); // fuera del rango parcial
     // Sesión terminada solo con series planificadas: cuenta como día (terminada) pero sin volumen.
     const planned = await createWorkout(db, { date: '2026-11-25', finishedAt: 'x' });
-    const we = await addWorkoutExercise(db, planned, (await findExerciseByName(db, 'Biceps'))!.id);
+    const we = await addWorkoutExercise(db, planned, (await findExerciseByName(db, 'Dumbbell curl'))!.id);
     await addSet(db, we, { weightKg: 100, reps: 100 }, { done: false });
 
     const result = await getMonthComparison(db, '2026-11-29', '2026-11-29');
@@ -90,7 +90,7 @@ describe('getMonthComparison', () => {
 
   it('una sesión en curso con una serie hecha cuenta como día; sin series hechas no', async () => {
     const db = await createMigratedTestDb();
-    const biceps = (await findExerciseByName(db, 'Biceps'))!;
+    const biceps = (await findExerciseByName(db, 'Dumbbell curl'))!;
     const id = await startWorkout(db, { exerciseIds: [biceps.id], date: '2026-11-28', now: new Date(2026, 10, 28) });
     expect((await getMonthComparison(db, '2026-11-29', '2026-11-29')).lines[0].current).toBe(0);
     await db.runAsync('UPDATE sets SET done = 1, weight_kg = 10, reps = 10');
@@ -102,7 +102,7 @@ describe('getMonthComparison', () => {
 
   it('redondea el volumen para ocultar ruido de coma flotante', async () => {
     const db = await createMigratedTestDb();
-    await log(db, '2026-11-02', { Biceps: [{ weightKg: 0.1, reps: 3 }, { weightKg: 0.7, reps: 3 }, { weightKg: 21.4, reps: 1 }] });
+    await log(db, '2026-11-02', { 'Dumbbell curl': [{ weightKg: 0.1, reps: 3 }, { weightKg: 0.7, reps: 3 }, { weightKg: 21.4, reps: 1 }] });
     const result = await getMonthComparison(db, '2026-11-29', '2026-11-29');
     expect(result.lines[1].current).toBe(23.8);
   });
@@ -126,14 +126,14 @@ describe('getMonthComparison', () => {
   it('el peso agregado en pull ups no entra al volumen; sus reps, medias incluidas, sí cuentan', async () => {
     const db = await createMigratedTestDb();
     await log(db, '2026-11-02', {
-      Biceps: [{ weightKg: 10, reps: 10 }],
+      'Dumbbell curl': [{ weightKg: 10, reps: 10 }],
       'Pull ups': [{ weightKg: 10, reps: 8 }, { weightKg: 10, reps: 6.5 }, { reps: 10.5, bandReps: 1 }],
       'Dead hang': [{ weightKg: 5, durationS: 30 }],
     });
     await log(db, '2026-10-02', { 'Pull ups': [{ weightKg: 20, reps: 5 }] });
 
     const result = await getMonthComparison(db, '2026-11-29', '2026-11-29');
-    // Solo Biceps (usa peso): 10 × 10. Las pull ups con +10 kg habrían sumado 145 más.
+    // Solo Dumbbell curl (usa peso): 10 × 10. Las pull ups con +10 kg habrían sumado 145 más.
     expect(result.lines.find((l) => l.key === 'volume')).toMatchObject({ current: 100, previous: 0 });
     const pullUps = result.lines.find((l) => l.label === 'Pull ups');
     expect(pullUps).toMatchObject({ unit: 'reps', current: 25, previous: 5 });
@@ -162,8 +162,8 @@ describe('getMonthComparison', () => {
 
   it('un mes pasado usa meses completos', async () => {
     const db = await createMigratedTestDb();
-    await log(db, '2026-10-31', { Biceps: [{ weightKg: 10, reps: 10 }] });
-    await log(db, '2026-09-30', { Biceps: [{ weightKg: 10, reps: 5 }] });
+    await log(db, '2026-10-31', { 'Dumbbell curl': [{ weightKg: 10, reps: 10 }] });
+    await log(db, '2026-09-30', { 'Dumbbell curl': [{ weightKg: 10, reps: 5 }] });
     const result = await getMonthComparison(db, '2026-10-12', '2026-11-29');
     expect(result.partial).toBe(false);
     expect(result.lines[0]).toMatchObject({ current: 1, previous: 1 });
@@ -174,9 +174,9 @@ describe('getMonthComparison', () => {
 describe('getExerciseSeries', () => {
   it('da un punto por sesión con series hechas, de la más antigua a la más nueva', async () => {
     const db = await createMigratedTestDb();
-    const biceps = (await findExerciseByName(db, 'Biceps'))!;
-    await log(db, '2026-11-10', { Biceps: [{ weightKg: 10, reps: 10 }, { weightKg: 12, reps: 8 }] });
-    const w1 = await log(db, '2026-11-01', { Biceps: [{ weightKg: 8, reps: 12 }] }, { label: 'ligero' });
+    const biceps = (await findExerciseByName(db, 'Dumbbell curl'))!;
+    await log(db, '2026-11-10', { 'Dumbbell curl': [{ weightKg: 10, reps: 10 }, { weightKg: 12, reps: 8 }] });
+    const w1 = await log(db, '2026-11-01', { 'Dumbbell curl': [{ weightKg: 8, reps: 12 }] }, { label: 'ligero' });
     const planned = await createWorkout(db, { date: '2026-11-15' });
     const we = await addWorkoutExercise(db, planned, biceps.id);
     await addSet(db, we, { weightKg: 50, reps: 1 }, { done: false });
@@ -216,8 +216,8 @@ describe('listExerciseSummaries', () => {
   it('ordena primero los que tienen historial y luego el resto por nombre', async () => {
     const db = await createMigratedTestDb();
     await log(db, '2026-11-01', { Squats: [{ weightKg: 20, reps: 10 }] });
-    await log(db, '2026-11-20', { Biceps: [{ weightKg: 10, reps: 10 }] });
-    await log(db, '2026-11-25', { Biceps: [{ weightKg: 10, reps: 10 }] });
+    await log(db, '2026-11-20', { 'Dumbbell curl': [{ weightKg: 10, reps: 10 }] });
+    await log(db, '2026-11-25', { 'Dumbbell curl': [{ weightKg: 10, reps: 10 }] });
     const planned = await createWorkout(db, { date: '2026-11-28' });
     const we = await addWorkoutExercise(db, planned, (await findExerciseByName(db, 'Indoor cycling'))!.id);
     await addSet(db, we, { distanceKm: 3 }, { done: false });
@@ -225,12 +225,41 @@ describe('listExerciseSummaries', () => {
     const summaries = await listExerciseSummaries(db);
     expect(summaries).toHaveLength(14);
     expect(summaries.slice(0, 2).map((s) => [s.exercise.name, s.sessions, s.lastDate])).toEqual([
-      ['Biceps', 2, '2026-11-25'],
+      ['Dumbbell curl', 2, '2026-11-25'],
       ['Squats', 1, '2026-11-01'],
     ]);
     const rest = summaries.slice(2).map((s) => s.exercise.name);
     expect(rest).toEqual([...rest].sort((a, b) => a.localeCompare(b, 'es', { sensitivity: 'base' })));
     expect(summaries[2]).toMatchObject({ sessions: 0, lastDate: null });
     expect(rest).toContain('Indoor cycling');
+  });
+
+  it("con 'name' ordena todos por nombre sin distinguir mayúsculas, sin importar la fecha", async () => {
+    const db = await createMigratedTestDb();
+    // Nombres en minúscula, como los que puede crear una importación: un orden que distinguiera
+    // mayúsculas los dejaría al final.
+    await createExercise(db, { name: 'abdominales', kind: 'strength', category: 'calistenia' });
+    await createExercise(db, { name: 'dips', kind: 'strength', category: 'calistenia' });
+    await log(db, '2026-11-01', { Squats: [{ weightKg: 20, reps: 10 }] });
+    await log(db, '2026-11-20', { 'Dumbbell curl': [{ weightKg: 10, reps: 10 }] });
+    await log(db, '2026-11-25', { 'Dumbbell curl': [{ weightKg: 10, reps: 10 }], dips: [{ reps: 8 }] });
+
+    const summaries = await listExerciseSummaries(db, 'name');
+    expect(summaries.map((s) => s.exercise.name)).toEqual([
+      'abdominales', 'Chin ups', 'Dead hang', 'dips', 'Dumbbell curl', 'Dumbbell row',
+      'Dumbbell shoulder press', 'Hammer curls', 'Indoor cycling', 'Lateral raises',
+      'Overhead triceps extension', 'Pull ups', 'Push ups', 'Reverse wrist curl', 'Running', 'Squats',
+    ]);
+    // Cada uno conserva sus sesiones y su última fecha.
+    const byName = new Map(summaries.map((s) => [s.exercise.name, [s.sessions, s.lastDate]]));
+    expect(byName.get('Dumbbell curl')).toEqual([2, '2026-11-25']);
+    expect(byName.get('dips')).toEqual([1, '2026-11-25']);
+    expect(byName.get('Squats')).toEqual([1, '2026-11-01']);
+    expect(byName.get('abdominales')).toEqual([0, null]);
+
+    // El orden por omisión, el del selector de ejercicios, sigue siendo por fecha.
+    expect((await listExerciseSummaries(db)).slice(0, 3).map((s) => s.exercise.name)).toEqual([
+      'dips', 'Dumbbell curl', 'Squats',
+    ]);
   });
 });

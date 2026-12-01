@@ -5,6 +5,7 @@ import {
   addDayNote,
   addSet,
   addWorkoutExercise,
+  createExercise,
   createWorkout,
   findExerciseByName,
   listDayNotes,
@@ -13,7 +14,7 @@ import {
   setSetting,
 } from './repo';
 import { RENAMED_EXERCISES } from './schema';
-import { createMigratedTestDb } from './testing';
+import { createMigratedTestDb, createSchema2TestDb, SCHEMA_2_CATALOG_NAMES } from './testing';
 import type { Db } from './database';
 
 async function seed(db: Db, date: string) {
@@ -147,8 +148,9 @@ describe('respaldo', () => {
     const we = await addWorkoutExercise(source, workoutId, running.id, 'cerro');
     await addSet(source, we, { distanceKm: 5, durationS: 1500 });
     const backup = await exportBackup(source);
-    // Así venían los respaldos exportados antes de la migración 3: el catálogo en español.
-    const oldNames = new Map(RENAMED_EXERCISES.map(([oldName, newName]) => [newName, oldName]));
+    // Así venían los respaldos exportados antes de la migración 3: el catálogo con los nombres que
+    // sembraba el esquema 2.
+    const oldNames = new Map(SCHEMA_2_CATALOG_NAMES.map(([then, now]) => [now, then]));
     const old = {
       ...backup,
       exercises: backup.exercises.map((row) => ({
@@ -156,13 +158,69 @@ describe('respaldo', () => {
         name: oldNames.get(row.name as string) ?? row.name,
       })),
     };
-    expect(old.exercises.map((row) => row.name)).toContain('Trote');
+    expect(old.exercises.map((row) => row.name)).toEqual(
+      expect.arrayContaining(['Trote', 'Biceps', 'Triceps overhead', 'Press de hombro']),
+    );
 
     const target = await createMigratedTestDb();
     await restoreBackup(target, parseBackup(JSON.stringify(old)));
     expect(await snapshot(target)).toEqual(await snapshot(source));
     const [workout] = await listWorkoutDetails(target);
     expect(workout.exercises[0]).toMatchObject({ label: 'cerro', exercise: { name: 'Running' } });
+    for (const [oldName] of RENAMED_EXERCISES) expect(await findExerciseByName(target, oldName)).toBeNull();
+  });
+
+  it('al restaurar, los nombres anteriores que van al mismo ejercicio se juntan en él', async () => {
+    // Un respaldo exportado con el esquema 2, con ejercicios que había creado una importación.
+    const source = await createSchema2TestDb();
+    const extra = async (name: string) =>
+      (await createExercise(source, { name, kind: 'strength', category: 'fuerza', usesWeight: true })).id;
+    const ids: Record<string, number> = {
+      'Shoulder press': await extra('Shoulder press'),
+      'French press': await extra('French press'),
+      Glute: await extra('Glute'),
+    };
+    for (const name of ['Press de hombro', 'Biceps', 'Triceps overhead']) {
+      ids[name] = (await findExerciseByName(source, name))!.id;
+    }
+    const logged: [string, string][] = [
+      ['2026-11-01', 'Press de hombro'],
+      ['2026-11-02', 'Shoulder press'],
+      ['2026-11-03', 'Triceps overhead'],
+      ['2026-11-04', 'French press'],
+      ['2026-11-05', 'Biceps'],
+      ['2026-11-06', 'Glute'],
+    ];
+    for (const [index, [date, name]] of logged.entries()) {
+      const workoutId = await createWorkout(source, { date, finishedAt: `${date}T12:00:00` });
+      const we = await addWorkoutExercise(source, workoutId, ids[name]);
+      await addSet(source, we, { weightKg: 10, reps: 10 + index });
+    }
+    const backup = await exportBackup(source);
+
+    const target = await createMigratedTestDb();
+    const result = await restoreBackup(target, parseBackup(JSON.stringify(backup)));
+    expect(result).toEqual({ workouts: 6, sets: 6, exercises: 17 });
+
+    // Press de hombro y Shoulder press quedan en uno; Triceps overhead y French press también.
+    const exercises = await listExercises(target);
+    expect(exercises).toHaveLength(15);
+    for (const [oldName] of RENAMED_EXERCISES) expect(await findExerciseByName(target, oldName)).toBeNull();
+    const id = async (name: string) => (await findExerciseByName(target, name))!.id;
+    expect(await id('Dumbbell shoulder press')).toBe(ids['Press de hombro']);
+    expect(await id('Overhead triceps extension')).toBe(ids['Triceps overhead']);
+    expect(await id('Dumbbell curl')).toBe(ids.Biceps);
+    expect(await id('Glute machine')).toBe(ids.Glute);
+
+    const workouts = (await listWorkoutDetails(target)).reverse();
+    expect(workouts.map((w) => [w.date, w.exercises[0].exercise.name, w.exercises[0].sets[0].reps])).toEqual([
+      ['2026-11-01', 'Dumbbell shoulder press', 10],
+      ['2026-11-02', 'Dumbbell shoulder press', 11],
+      ['2026-11-03', 'Overhead triceps extension', 12],
+      ['2026-11-04', 'Overhead triceps extension', 13],
+      ['2026-11-05', 'Dumbbell curl', 14],
+      ['2026-11-06', 'Glute machine', 15],
+    ]);
   });
 
   it('ignora claves desconocidas del archivo', async () => {

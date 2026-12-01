@@ -16,6 +16,8 @@ export interface ImportFileExercise {
   name: string;
   /** Texto libre para esa sesión, por ejemplo "cerro" en un trote. */
   label?: string;
+  /** Dificultad percibida del ejercicio en esa sesión, de 1 a 10 (admite decimales). */
+  difficulty?: number;
   sets: ParsedSet[];
 }
 
@@ -59,11 +61,13 @@ export function isImportFileError(error: unknown): error is ImportFileError {
 
 const ROOT_KEYS = ['app', 'type', 'version', 'workouts', 'dayNotes'];
 const WORKOUT_KEYS = ['date', 'title', 'notes', 'exercises'];
-const EXERCISE_KEYS = ['name', 'label', 'sets'];
+const EXERCISE_KEYS = ['name', 'label', 'difficulty', 'sets'];
 const NOTE_KEYS = ['date', 'text'];
 /** En el orden en que se escriben. */
 const SET_KEYS = ['weightKg', 'reps', 'bandReps', 'durationS', 'distanceKm'] as const;
-const WHOLE_NUMBER_KEYS: readonly string[] = ['reps', 'bandReps', 'durationS'];
+const WHOLE_NUMBER_KEYS: readonly string[] = ['durationS'];
+/** Las repeticiones admiten medias: 10.5 es diez y media. */
+const HALF_STEP_KEYS: readonly string[] = ['reps', 'bandReps'];
 
 type Report = (where: string, message: string) => void;
 
@@ -111,6 +115,8 @@ function readSet(value: unknown, where: string, report: Report): ParsedSet {
       report(where, `«${key}» debe ser un número mayor o igual a 0`);
     } else if (whole && !Number.isInteger(number)) {
       report(where, `«${key}» debe ser un número entero`);
+    } else if (HALF_STEP_KEYS.includes(key) && !Number.isInteger(number * 2)) {
+      report(where, `«${key}» debe ser un número entero o terminar en .5`);
     } else {
       set[key] = number;
     }
@@ -132,6 +138,11 @@ function readExercise(value: unknown, where: string, report: Report): ParsedEntr
   if (value.label !== undefined && value.label !== null && !isText(value.label)) {
     report(named, '«label» debe ser un texto');
   }
+  const difficulty = value.difficulty;
+  const rated = typeof difficulty === 'number' && difficulty > 0 && difficulty <= 10;
+  if (difficulty !== undefined && !rated) {
+    report(named, '«difficulty» debe ser un número mayor que 0 y hasta 10');
+  }
   const sets: ParsedSet[] = [];
   if (!Array.isArray(value.sets) || value.sets.length === 0) {
     report(named, '«sets» debe ser una lista con al menos una serie');
@@ -140,7 +151,14 @@ function readExercise(value: unknown, where: string, report: Report): ParsedEntr
   }
   if (!isText(value.name)) return null;
   const name = value.name.trim();
-  return { rawName: name, sets, line: name, label: isText(value.label) ? value.label.trim() : null };
+  const entry: ParsedEntry = {
+    rawName: name,
+    sets,
+    line: name,
+    label: isText(value.label) ? value.label.trim() : null,
+  };
+  if (rated) entry.difficulty = difficulty;
+  return entry;
 }
 
 function readWorkout(value: unknown, where: string, report: Report): ParsedDay | null {
@@ -266,8 +284,13 @@ export function toImportFile(parsed: ParseResult): ImportFile {
       if (day.notes.length > 0) workout.notes = [...day.notes];
       workout.exercises = day.entries.map((entry): ImportFileExercise => {
         const { name, label } = canonicalExercise(entry);
-        const sets = entry.sets.map(orderedSet);
-        return label ? { name, label, sets } : { name, sets };
+        // En este orden se escriben en el archivo: nombre, etiqueta, dificultad, series.
+        return {
+          name,
+          ...(label ? { label } : {}),
+          ...(entry.difficulty !== undefined ? { difficulty: entry.difficulty } : {}),
+          sets: entry.sets.map(orderedSet),
+        };
       });
       return workout;
     }),

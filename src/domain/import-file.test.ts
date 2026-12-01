@@ -43,7 +43,7 @@ describe('parseImportFile', () => {
             notes: [' Con poco tiempo '],
             exercises: [
               { name: ' Biceps ', sets: [{ weightKg: 10, reps: 10 }, { weightKg: 11.5, reps: 8 }] },
-              { name: 'Pull ups', sets: [{ reps: 9, bandReps: 1 }] },
+              { name: 'Pull ups', difficulty: 8.5, sets: [{ weightKg: 10, reps: 9.5, bandReps: 1 }] },
               { name: 'Trote', label: 'cerro', sets: [{ distanceKm: 5.2, durationS: 1800 }] },
             ],
           },
@@ -69,7 +69,13 @@ describe('parseImportFile', () => {
               { weightKg: 11.5, reps: 8 },
             ],
           },
-          { rawName: 'Pull ups', line: 'Pull ups', label: null, sets: [{ reps: 9, bandReps: 1 }] },
+          {
+            rawName: 'Pull ups',
+            line: 'Pull ups',
+            label: null,
+            difficulty: 8.5,
+            sets: [{ weightKg: 10, reps: 9.5, bandReps: 1 }],
+          },
           {
             rawName: 'Trote',
             line: 'Trote',
@@ -111,7 +117,7 @@ describe('parseImportFile', () => {
           date: '2026-11-20',
           titulo: 'x',
           exercises: [
-            { name: 'Pull ups', sets: [{ reps: 9.5 }, { weight: 10, reps: 8 }, {}, { reps: -1 }] },
+            { name: 'Pull ups', difficulty: 11, sets: [{ reps: 9.25 }, { weight: 10, reps: 8 }, {}, { reps: -1 }, { durationS: 1.5 }] },
             { sets: [{ reps: 1 }] },
             { name: 'Push ups', sets: [] },
           ],
@@ -124,10 +130,12 @@ describe('parseImportFile', () => {
     expect(problems).toEqual([
       'Sesión 1: «date» debe ser una fecha real con formato AAAA-MM-DD, por ejemplo "2026-11-27"',
       'Sesión 2 (2026-11-20): no se reconoce «titulo» (se aceptan: date, title, notes, exercises)',
-      'Sesión 2 (2026-11-20), ejercicio 1 (Pull ups), serie 1: «reps» debe ser un número entero',
+      'Sesión 2 (2026-11-20), ejercicio 1 (Pull ups): «difficulty» debe ser un número mayor que 0 y hasta 10',
+      'Sesión 2 (2026-11-20), ejercicio 1 (Pull ups), serie 1: «reps» debe ser un número entero o terminar en .5',
       'Sesión 2 (2026-11-20), ejercicio 1 (Pull ups), serie 2: no se reconoce «weight» (se aceptan: weightKg, reps, bandReps, durationS, distanceKm)',
       'Sesión 2 (2026-11-20), ejercicio 1 (Pull ups), serie 3: no trae ningún dato (se aceptan: weightKg, reps, bandReps, durationS, distanceKm)',
       'Sesión 2 (2026-11-20), ejercicio 1 (Pull ups), serie 4: «reps» debe ser un número mayor o igual a 0',
+      'Sesión 2 (2026-11-20), ejercicio 1 (Pull ups), serie 5: «durationS» debe ser un número entero',
       'Sesión 2 (2026-11-20), ejercicio 2: le falta «name», el nombre del ejercicio',
       'Sesión 2 (2026-11-20), ejercicio 3 (Push ups): «sets» debe ser una lista con al menos una serie',
       'Sesión 3 (2026-11-21): una sesión sin ejercicios necesita al menos «title» o «notes»',
@@ -222,5 +230,29 @@ describe('archivo generado desde las notas', () => {
     const reread = toImportFile(parseImportFile(text));
     expect(formatImportFile(reread)).toBe(text);
     expect(reread satisfies ImportFile).toEqual(generated);
+  });
+});
+
+describe('dificultad y medias repeticiones', () => {
+  it('se conservan al volver a escribir el archivo', () => {
+    const text = formatImportFile({
+      app: 'fit-tracker',
+      type: 'import',
+      version: 1,
+      workouts: [
+        {
+          date: '2021-01-02',
+          notes: ['Fecha aproximada'],
+          exercises: [
+            { name: 'Pull ups', sets: [{ reps: 4.5 }] },
+            { name: 'Push ups', difficulty: 8.5, sets: [{ reps: 14 }, { reps: 14 }] },
+            { name: 'Pull ups', label: 'banda negra', difficulty: 9, sets: [{ weightKg: 10, reps: 9, bandReps: 1 }] },
+          ],
+        },
+      ],
+    });
+    expect(text).toContain('{ "name": "Push ups", "difficulty": 8.5, "sets": [{ "reps": 14 }, { "reps": 14 }] }');
+    expect(text).toContain('{ "name": "Pull ups", "label": "banda negra", "difficulty": 9, "sets": [');
+    expect(formatImportFile(toImportFile(parseImportFile(text)))).toBe(text);
   });
 });

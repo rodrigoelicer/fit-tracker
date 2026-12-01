@@ -4,7 +4,9 @@
  */
 
 export interface ParsedSet {
+  /** En ejercicios con el peso del cuerpo (pull ups, plank) es el peso agregado. */
   weightKg?: number;
+  /** Puede terminar en .5: media repetición. */
   reps?: number;
   bandReps?: number;
   durationS?: number;
@@ -22,6 +24,8 @@ export interface ParsedEntry {
    * nombre se respeta tal cual y esta es la etiqueta del ejercicio en esa sesión.
    */
   label?: string | null;
+  /** Dificultad percibida del ejercicio en esa sesión, de 1 a 10. Solo desde un archivo JSON. */
+  difficulty?: number;
 }
 
 export interface ParsedDay {

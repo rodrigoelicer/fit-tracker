@@ -1,6 +1,7 @@
 /** Cálculos puros sobre la sesión en curso: series planificadas, foco y siguiente serie. */
 import { beatenMetric, recordMetricsFor, type ExerciseBests, type RecordMetric } from '@/db/records';
 import type {
+  Exercise,
   ExerciseKind,
   SetRow,
   SetValues,
@@ -49,20 +50,51 @@ export function nextPlanned(workout: WorkoutDetail, current: SetRow): PlannedRef
 }
 
 /**
+ * Ejercicios con el peso del cuerpo (pull ups, plank) en que una serie puede llevar peso agregado,
+ * opcional. El editor lo ofrece cerrado, detrás de "Agregar peso".
+ */
+export function allowsAddedWeight(exercise: Pick<Exercise, 'kind' | 'usesWeight'>): boolean {
+  return exercise.kind !== 'cardio' && !exercise.usesWeight;
+}
+
+/**
  * Si cambió el peso respecto de lo planificado, las demás series planificadas del ejercicio que
- * seguían con el peso viejo pasan al nuevo. Las que venían con otro peso se respetan.
+ * seguían con el peso viejo pasan al nuevo. Las que venían con otro peso se respetan. En el peso
+ * del cuerpo solo se arrastra el cambio de un peso agregado que ya venía planificado: agregarle
+ * peso a una serie no se lo agrega a las demás.
  */
 export function setsToRetarget(
   entry: WorkoutExerciseDetail,
   current: SetRow,
   values: SetValues,
 ): SetRow[] {
-  if (entry.exercise.kind !== 'strength' || !entry.exercise.usesWeight) return [];
+  const { exercise } = entry;
+  const weighted = exercise.kind === 'strength' && exercise.usesWeight;
+  const added = allowsAddedWeight(exercise) && current.weightKg !== null;
+  if (!weighted && !added) return [];
   const newWeight = values.weightKg ?? null;
   if (newWeight === null || newWeight === current.weightKg) return [];
   return entry.sets.filter(
     (set) => !set.done && set.id !== current.id && set.weightKg === current.weightKg,
   );
+}
+
+/** Las repeticiones escritas a mano se guardan enteras o con media: 10.5 queda, 10.3 pasa a 10.5. */
+export function toHalfReps(value: number): number {
+  return Math.round(value * 2) / 2;
+}
+
+/**
+ * Los valores que se guardan al confirmar el editor. Un peso agregado vacío o de 0 kg es lo mismo
+ * que no llevar peso: se guarda null.
+ */
+export function valuesToSave(
+  exercise: Pick<Exercise, 'kind' | 'usesWeight'>,
+  values: SetValues,
+): SetValues {
+  if (!allowsAddedWeight(exercise)) return values;
+  const weight = values.weightKg ?? null;
+  return { ...values, weightKg: weight !== null && weight > 0 ? weight : null };
 }
 
 /** Si la serie tiene lo mínimo para darla por hecha. */

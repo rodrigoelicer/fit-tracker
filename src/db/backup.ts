@@ -43,7 +43,8 @@ const TABLES: readonly TableSpec[] = [
   {
     key: 'workoutExercises',
     table: 'workout_exercises',
-    columns: ['id', 'workout_id', 'exercise_id', 'position', 'label'],
+    // `difficulty` llegó con el esquema 2: un respaldo anterior no la trae y queda en NULL.
+    columns: ['id', 'workout_id', 'exercise_id', 'position', 'label', 'difficulty'],
     orderBy: 'id',
   },
   {

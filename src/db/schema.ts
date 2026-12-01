@@ -81,11 +81,22 @@ const migration1: Migration = async (db) => {
   }
 };
 
-/** Las migraciones se aplican en orden; nunca se edita una ya publicada, se agrega otra al final. */
-const MIGRATIONS: Migration[] = [migration1];
+/** Dificultad percibida de cada ejercicio en la sesión (más de 0 y hasta 10). NULL = sin anotar. */
+const migration2: Migration = async (db) => {
+  await db.execAsync('ALTER TABLE workout_exercises ADD COLUMN difficulty REAL');
+};
 
-/** Deja la base en la última versión del esquema. Se llama cada vez que se abre la base. */
-export async function migrate(db: Db): Promise<void> {
+/** Las migraciones se aplican en orden; nunca se edita una ya publicada, se agrega otra al final. */
+const MIGRATIONS: Migration[] = [migration1, migration2];
+
+/** Versión del esquema que deja `migrate`. */
+export const SCHEMA_VERSION = MIGRATIONS.length;
+
+/**
+ * Deja la base en la última versión del esquema. Se llama cada vez que se abre la base.
+ * `target` sirve solo en las pruebas, para armar una base de una versión anterior.
+ */
+export async function migrate(db: Db, target: number = SCHEMA_VERSION): Promise<void> {
   // Las llaves foráneas (y sus borrados en cascada) se activan por conexión.
   await db.execAsync('PRAGMA foreign_keys = ON');
 
@@ -100,7 +111,7 @@ export async function migrate(db: Db): Promise<void> {
     }
   }
 
-  while (version < MIGRATIONS.length) {
+  while (version < Math.min(target, MIGRATIONS.length)) {
     const migration = MIGRATIONS[version];
     await db.withTransactionAsync(() => migration(db));
     version += 1;

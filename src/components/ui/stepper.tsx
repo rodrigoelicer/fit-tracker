@@ -4,6 +4,7 @@ import { StyleSheet, TextInput, View } from 'react-native';
 import { fontSize, radius, spacing, useTheme } from '@/constants/theme';
 
 import { IconButton } from './button';
+import { stepValue } from './step';
 import { Txt } from './txt';
 
 export interface StepperProps {
@@ -25,16 +26,17 @@ export interface StepperProps {
    * valor"; si no se pasa, vaciar el campo no cambia el valor.
    */
   onClear?: () => void;
+  /**
+   * + y − llevan siempre a un múltiplo de `step`: con paso 1, desde 10.5 (escrito o de una sesión
+   * anterior) se pasa a 11 o a 10. Lo que se escribe a mano no se toca.
+   */
+  snapToStep?: boolean;
+  /** Abre el teclado en el campo al aparecer. */
+  autoFocus?: boolean;
 }
 
 function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
-}
-
-/** Evita valores como 10.499999 al sumar pasos decimales. */
-function roundToStep(value: number, step: number): number {
-  const decimals = (String(step).split('.')[1] ?? '').length;
-  return Number(value.toFixed(Math.max(decimals, 2)));
 }
 
 export function formatNumber(value: number): string {
@@ -52,6 +54,8 @@ export function Stepper({
   size = 'md',
   label,
   onClear,
+  snapToStep = false,
+  autoFocus = false,
 }: StepperProps) {
   const { colors } = useTheme();
   // Mientras se escribe se muestra el texto tal cual (para poder teclear "11." camino a "11.5").
@@ -75,7 +79,7 @@ export function Stepper({
     // lo tecleado aunque el valor ya cambió con + o −.
     setDraft(null);
     const base = latest.current ?? 0;
-    report(clamp(roundToStep(base + direction * step, step), min, max));
+    report(clamp(stepValue(base, direction, step, snapToStep), min, max));
   };
 
   // Cada tecla válida se informa de inmediato: si el valor solo se guardara al salir del campo,
@@ -118,6 +122,7 @@ export function Stepper({
         <TextInput
           accessibilityLabel={label}
           keyboardType="decimal-pad"
+          autoFocus={autoFocus}
           selectTextOnFocus
           // El número grande ya ocupa todo su espacio: no crece con el tamaño de letra del sistema.
           maxFontSizeMultiplier={1}

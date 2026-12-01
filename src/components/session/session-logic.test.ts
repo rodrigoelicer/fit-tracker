@@ -4,6 +4,7 @@ import type { ExerciseBests } from '@/db/records';
 import type { Exercise, SetRow, WorkoutDetail, WorkoutExerciseDetail } from '@/db/types';
 
 import {
+  allowsAddedWeight,
   canComplete,
   completesRecord,
   INITIAL_FOCUS,
@@ -14,6 +15,8 @@ import {
   revealOffset,
   setKey,
   setsToRetarget,
+  toHalfReps,
+  valuesToSave,
 } from './session-logic';
 
 let nextId = 1;
@@ -43,6 +46,7 @@ function makeEntry(exercise: Partial<Exercise>, sets: SetRow[]): WorkoutExercise
     exerciseId: id,
     position: id,
     label: null,
+    difficulty: null,
     exercise: {
       id,
       name: `Ejercicio ${id}`,
@@ -133,6 +137,72 @@ describe('setsToRetarget', () => {
     const bodyweight = [makeSet({ reps: 10 }), makeSet({ reps: 10 })];
     const entry = makeEntry({ usesWeight: false }, bodyweight);
     expect(setsToRetarget(entry, bodyweight[0], { weightKg: 5, reps: 10 })).toEqual([]);
+  });
+
+  it('en el peso del cuerpo arrastra el cambio de un peso agregado que venía planificado', () => {
+    // La última vez: pull ups con +10 kg. Hoy la primera sale con +12.5.
+    const sets = [
+      makeSet({ weightKg: 10, reps: 8 }),
+      makeSet({ weightKg: 10, reps: 8 }),
+      makeSet({ reps: 10 }),
+    ];
+    const entry = makeEntry({ usesWeight: false }, sets);
+    expect(setsToRetarget(entry, sets[0], { weightKg: 12.5, reps: 8 }).map((s) => s.id)).toEqual([
+      sets[1].id,
+    ]);
+    // Quitarle el peso a una serie no se lo quita a las demás.
+    expect(setsToRetarget(entry, sets[0], { weightKg: null, reps: 8 })).toEqual([]);
+
+    const hang = [makeSet({ weightKg: 5, durationS: 30 }), makeSet({ weightKg: 5, durationS: 30 })];
+    const timed = makeEntry({ kind: 'timed', usesWeight: false }, hang);
+    expect(setsToRetarget(timed, hang[0], { weightKg: 7.5, durationS: 30 }).map((s) => s.id)).toEqual([
+      hang[1].id,
+    ]);
+  });
+});
+
+describe('peso agregado y medias repeticiones', () => {
+  it('se ofrece peso agregado en fuerza y tiempo con el peso del cuerpo', () => {
+    expect(allowsAddedWeight({ kind: 'strength', usesWeight: false })).toBe(true);
+    expect(allowsAddedWeight({ kind: 'timed', usesWeight: false })).toBe(true);
+    expect(allowsAddedWeight({ kind: 'strength', usesWeight: true })).toBe(false);
+    expect(allowsAddedWeight({ kind: 'cardio', usesWeight: false })).toBe(false);
+  });
+
+  it('un peso agregado vacío o de 0 kg se guarda como sin peso', () => {
+    const pullUps = { kind: 'strength', usesWeight: false } as const;
+    expect(valuesToSave(pullUps, { weightKg: 0, reps: 8 })).toEqual({ weightKg: null, reps: 8 });
+    expect(valuesToSave(pullUps, { reps: 8 })).toEqual({ weightKg: null, reps: 8 });
+    expect(valuesToSave(pullUps, { weightKg: 10, reps: 10.5 })).toEqual({ weightKg: 10, reps: 10.5 });
+    // Con mancuernas no se toca nada.
+    const biceps = { kind: 'strength', usesWeight: true } as const;
+    expect(valuesToSave(biceps, { weightKg: 0, reps: 8 })).toEqual({ weightKg: 0, reps: 8 });
+    const run = { kind: 'cardio', usesWeight: false } as const;
+    expect(valuesToSave(run, { distanceKm: 5 })).toEqual({ distanceKm: 5 });
+  });
+
+  it('el peso nunca es obligatorio para dar la serie por hecha', () => {
+    expect(canComplete('strength', valuesToSave({ kind: 'strength', usesWeight: false }, { reps: 8 }))).toBe(true);
+    expect(canComplete('timed', valuesToSave({ kind: 'timed', usesWeight: false }, { durationS: 30 }))).toBe(true);
+  });
+
+  it('las reps escritas a mano quedan enteras o con media', () => {
+    expect(toHalfReps(10.5)).toBe(10.5);
+    expect(toHalfReps(10)).toBe(10);
+    expect(toHalfReps(10.3)).toBe(10.5);
+    expect(toHalfReps(10.2)).toBe(10);
+    expect(toHalfReps(10.8)).toBe(11);
+  });
+
+  it('una serie de 10.5 reps se marca como récord de reps y el peso agregado no cuenta', () => {
+    const sets = [
+      makeSet({ weightKg: 20, reps: 6, done: true }),
+      makeSet({ reps: 10.5, done: true }),
+      makeSet({ weightKg: 10, reps: 10, done: true }),
+    ];
+    const entry = makeEntry({ usesWeight: false }, sets);
+    const marks = recordMarks(entry, bests({ reps: 10, weight: 5 }));
+    expect([...marks]).toEqual([[sets[1].id, 'reps']]);
   });
 });
 

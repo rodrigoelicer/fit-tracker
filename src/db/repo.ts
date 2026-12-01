@@ -206,6 +206,7 @@ interface WorkoutExerciseDbRow extends ExerciseDbRow {
   workoutId: number;
   position: number;
   label: string | null;
+  difficulty: number | null;
 }
 
 interface SetDbRow extends Omit<SetRow, 'done'> {
@@ -233,7 +234,7 @@ async function loadWorkoutDetails(
 
   const exerciseRows = await db.getAllAsync<WorkoutExerciseDbRow>(
     `SELECT we.id AS weId, we.workout_id AS workoutId, we.position AS position, we.label AS label,
-            ${EXERCISE_COLS}
+            we.difficulty AS difficulty, ${EXERCISE_COLS}
      FROM workout_exercises we
      JOIN exercises e ON e.id = we.exercise_id
      JOIN workouts w ON w.id = we.workout_id
@@ -260,7 +261,7 @@ async function loadWorkoutDetails(
 
   const exercisesByWorkout = new Map<number, WorkoutExerciseDetail[]>();
   for (const row of exerciseRows) {
-    const { weId, workoutId, position, label, ...exerciseRow } = row;
+    const { weId, workoutId, position, label, difficulty, ...exerciseRow } = row;
     const list = exercisesByWorkout.get(workoutId) ?? [];
     list.push({
       id: weId,
@@ -268,6 +269,7 @@ async function loadWorkoutDetails(
       exerciseId: exerciseRow.id,
       position,
       label,
+      difficulty,
       exercise: toExercise(exerciseRow),
       sets: setsByWorkoutExercise.get(weId) ?? [],
     });
@@ -317,20 +319,25 @@ export async function listWorkoutDetails(
 // ---------------------------------------------------------------------------
 // Ejercicios dentro de una sesión
 
-/** Agrega un ejercicio al final de la sesión. Devuelve el id de `workout_exercises`. */
+/**
+ * Agrega un ejercicio al final de la sesión. Devuelve el id de `workout_exercises`. La dificultad
+ * (más de 0 y hasta 10) por ahora solo llega desde un archivo importado.
+ */
 export async function addWorkoutExercise(
   db: Db,
   workoutId: number,
   exerciseId: number,
   label: string | null = null,
+  difficulty: number | null = null,
 ): Promise<number> {
   const row = await db.getFirstAsync<{ next: number }>(
     'SELECT COALESCE(MAX(position), -1) + 1 AS next FROM workout_exercises WHERE workout_id = ?',
     [workoutId],
   );
   const result = await db.runAsync(
-    'INSERT INTO workout_exercises (workout_id, exercise_id, position, label) VALUES (?, ?, ?, ?)',
-    [workoutId, exerciseId, row?.next ?? 0, label],
+    `INSERT INTO workout_exercises (workout_id, exercise_id, position, label, difficulty)
+     VALUES (?, ?, ?, ?, ?)`,
+    [workoutId, exerciseId, row?.next ?? 0, label, difficulty],
   );
   return result.lastInsertRowId;
 }

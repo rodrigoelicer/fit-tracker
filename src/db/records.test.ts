@@ -156,6 +156,43 @@ describe('listRecordEvents', () => {
   });
 });
 
+describe('peso agregado y medias repeticiones', () => {
+  it('en pull ups con peso el récord sigue siendo de reps; el peso agregado no genera récords', async () => {
+    const db = await createMigratedTestDb();
+    const pullUps = (await findExerciseByName(db, 'Pull ups'))!;
+    await log(db, pullUps.id, '2026-01-01', [{ reps: 10 }]);
+    // Más peso con menos reps: no es récord ni de peso ni de reps.
+    await log(db, pullUps.id, '2026-01-02', [{ weightKg: 10, reps: 6 }, { weightKg: 20, reps: 3 }]);
+    expect(await listRecordEvents(db)).toEqual([]);
+    // Media repetición más que el mejor: es récord, aunque la serie lleve peso.
+    const w3 = await log(db, pullUps.id, '2026-01-03', [{ weightKg: 5, reps: 10.5 }]);
+    const w4 = await log(db, pullUps.id, '2026-01-04', [{ reps: 11 }]);
+    const events = await listRecordEvents(db, { exerciseId: pullUps.id });
+    expect(events.map((e) => [e.workoutId, e.metric, e.value, e.previous])).toEqual([
+      [w3, 'reps', 10.5, 10],
+      [w4, 'reps', 11, 10.5],
+    ]);
+
+    const bests = await getExerciseBests(db, pullUps.id, w4);
+    expect(bests.reps).toBe(10.5);
+    const pull = { kind: 'strength', usesWeight: false } as const;
+    expect(beatenMetric({ weightKg: 30, reps: 5 }, pull, bests)).toBeNull();
+    expect(beatenMetric({ reps: 11 }, pull, bests)).toBe('reps');
+    expect(beatenMetric({ reps: 10.5 }, pull, bests)).toBeNull();
+    expect(formatRecordValue('reps', 10.5)).toBe('10.5 reps');
+  });
+
+  it('un dead hang con peso sigue midiendo el tiempo', async () => {
+    const db = await createMigratedTestDb();
+    const hang = (await findExerciseByName(db, 'Dead hang'))!;
+    await log(db, hang.id, '2026-01-01', [{ durationS: 60 }]);
+    await log(db, hang.id, '2026-01-02', [{ weightKg: 10, durationS: 40 }]);
+    await log(db, hang.id, '2026-01-03', [{ weightKg: 10, durationS: 65 }]);
+    const events = await listRecordEvents(db, { exerciseId: hang.id });
+    expect(events.map((e) => [e.metric, e.value, e.previous])).toEqual([['duration', 65, 60]]);
+  });
+});
+
 describe('getExerciseBests', () => {
   it('mejor por métrica, null sin valor, y excluye una sesión', async () => {
     const db = await createMigratedTestDb();

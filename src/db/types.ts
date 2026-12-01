@@ -18,7 +18,10 @@ export interface Exercise {
   name: string;
   kind: ExerciseKind;
   category: ExerciseCategory;
-  /** Muestra el campo de peso. El peso se anota por mancuerna, tal como lo escribe el usuario. */
+  /**
+   * Muestra el campo de peso. El peso se anota por mancuerna, tal como lo escribe el usuario.
+   * Sin esto (peso del cuerpo), una serie igual puede llevar peso agregado: pull ups con lastre.
+   */
   usesWeight: boolean;
   /** Muestra el campo de repeticiones con banda elástica (el "(+2)" de las pull ups). */
   usesBand: boolean;
@@ -47,6 +50,8 @@ export interface WorkoutExercise {
   position: number;
   /** Nombre propio de esta aparición, por ejemplo "City 10K 2026" sobre el ejercicio Trote. */
   label: string | null;
+  /** Dificultad percibida del ejercicio en esa sesión: más de 0 y hasta 10, admite decimales (8.5). */
+  difficulty: number | null;
 }
 
 /** Valores de una serie. Cada ejercicio usa solo los campos de su `kind`. */
@@ -62,10 +67,14 @@ export interface SetRow {
   id: number;
   workoutExerciseId: number;
   position: number;
+  /**
+   * Con `usesWeight`, el peso por mancuerna. En los ejercicios con el peso del cuerpo (pull ups,
+   * plank) es el peso agregado, opcional.
+   */
   weightKg: number | null;
-  /** Repeticiones sin ayuda. */
+  /** Repeticiones sin ayuda. Pueden terminar en .5: media repetición. */
   reps: number | null;
-  /** Repeticiones con banda elástica. */
+  /** Repeticiones con banda elástica. También admiten medias. */
   bandReps: number | null;
   durationS: number | null;
   distanceKm: number | null;

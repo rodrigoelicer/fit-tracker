@@ -94,6 +94,51 @@ describe('respaldo', () => {
     expect(await snapshot(db)).toEqual(before);
   });
 
+  it('respalda la dificultad, las medias repeticiones y el peso agregado', async () => {
+    const source = await createMigratedTestDb();
+    const pullUps = (await findExerciseByName(source, 'Pull ups'))!;
+    const workoutId = await createWorkout(source, { date: '2026-11-20', finishedAt: '2026-11-20T12:00:00' });
+    const rated = await addWorkoutExercise(source, workoutId, pullUps.id, null, 8.5);
+    await addSet(source, rated, { weightKg: 10, reps: 10.5, bandReps: 0.5 });
+    await addWorkoutExercise(source, workoutId, pullUps.id);
+
+    const backup = await exportBackup(source);
+    expect(backup.workoutExercises.map((row) => row.difficulty)).toEqual([8.5, null]);
+    expect(backup.sets[0]).toMatchObject({ weight_kg: 10, reps: 10.5, band_reps: 0.5 });
+
+    const target = await createMigratedTestDb();
+    await restoreBackup(target, parseBackup(JSON.stringify(backup)));
+    expect(await snapshot(target)).toEqual(await snapshot(source));
+    const [workout] = await listWorkoutDetails(target);
+    expect(workout.exercises.map((e) => e.difficulty)).toEqual([8.5, null]);
+    expect(workout.exercises[0].sets[0]).toMatchObject({ weightKg: 10, reps: 10.5, bandReps: 0.5 });
+  });
+
+  it('restaura un respaldo de antes de la dificultad: queda en NULL', async () => {
+    const source = await createMigratedTestDb();
+    await seed(source, '2026-11-20');
+    const backup = await exportBackup(source);
+    // Así venían los respaldos con el esquema 1: workoutExercises sin la clave difficulty.
+    const old = {
+      ...backup,
+      workoutExercises: backup.workoutExercises.map(({ difficulty, ...row }) => {
+        expect(difficulty).toBeNull();
+        return row;
+      }),
+    };
+    expect(Object.keys(old.workoutExercises[0])).not.toContain('difficulty');
+
+    const target = await createMigratedTestDb();
+    await restoreBackup(target, parseBackup(JSON.stringify(old)));
+    expect(await snapshot(target)).toEqual(await snapshot(source));
+    const [workout] = await listWorkoutDetails(target);
+    expect(workout.exercises[0]).toMatchObject({ label: 'Mis dominadas', difficulty: null });
+    const stored = await target.getFirstAsync<{ kind: string }>(
+      'SELECT typeof(difficulty) AS kind FROM workout_exercises',
+    );
+    expect(stored?.kind).toBe('null');
+  });
+
   it('ignora claves desconocidas del archivo', async () => {
     const db = await createMigratedTestDb();
     const backup = await exportBackup(db);

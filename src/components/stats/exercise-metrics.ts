@@ -137,7 +137,12 @@ export function describeSession(exercise: Exercise, p: ExerciseSessionPoint): st
   if (exercise.usesWeight && p.topWeightKg !== null) {
     return `${formatWeight(p.topWeightKg)} máx · ${formatWeight(p.volumeKg)} de volumen`;
   }
-  return p.bandReps > 0
-    ? `${formatNumber(p.reps)} reps + ${formatNumber(p.bandReps)} con banda`
-    : `${formatNumber(p.reps)} reps`;
+  const reps =
+    p.bandReps > 0
+      ? `${formatNumber(p.reps)} reps + ${formatNumber(p.bandReps)} con banda`
+      : `${formatNumber(p.reps)} reps`;
+  // Peso del cuerpo con lastre: se sigue contando en reps y el peso agregado solo se menciona.
+  return p.topWeightKg !== null && p.topWeightKg > 0
+    ? `${reps} · +${formatWeight(p.topWeightKg)} máx`
+    : reps;
 }

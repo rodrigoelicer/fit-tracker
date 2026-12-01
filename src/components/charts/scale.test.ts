@@ -13,6 +13,12 @@ describe('niceTicks', () => {
   it('con zero empieza en 0', () => {
     expect(niceTicks(3, 97, 3, true).min).toBe(0);
   });
+  it('con medias repeticiones el máximo queda dentro del eje', () => {
+    const { min, max, ticks } = niceTicks(0, 31.5, 3, true);
+    expect(min).toBe(0);
+    expect(max).toBeGreaterThanOrEqual(31.5);
+    expect(ticks.every((t) => Number.isFinite(t))).toBe(true);
+  });
   it('maneja un valor único', () => {
     const t = niceTicks(10, 10);
     expect(t.min).toBeLessThan(10);

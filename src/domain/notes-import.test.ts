@@ -3,9 +3,18 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 import type { Db } from '@/db/database';
-import { getWorkoutDetail, listDayNotes, listExercises, listWorkoutDetails } from '@/db/repo';
+import {
+  createExercise,
+  findExerciseByName,
+  getWorkoutDetail,
+  listDayNotes,
+  listExercises,
+  listWorkoutDetails,
+} from '@/db/repo';
 import { createMigratedTestDb } from '@/db/testing';
 
+import { summarizeSets } from './format';
+import { parseImportFile } from './import-file';
 import { applyImport, planImport } from './notes-import';
 import { parseNotes } from './notes-parser';
 
@@ -174,5 +183,83 @@ describe('importar: casos sueltos', () => {
     };
     await expect(applyImport(failing, plan)).rejects.toThrow('falla simulada');
     expect(await listWorkoutDetails(db)).toHaveLength(0);
+  });
+});
+
+describe('importar dificultad, medias repeticiones y peso agregado', () => {
+  const json = JSON.stringify({
+    app: 'fit-tracker',
+    type: 'import',
+    version: 1,
+    workouts: [
+      {
+        date: '2021-01-02',
+        exercises: [
+          { name: 'Pull ups', difficulty: 9, sets: [{ weightKg: 10, reps: 11.5 }, { weightKg: 10, reps: 8 }, { weightKg: 10, reps: 8 }] },
+          { name: 'Push ups', difficulty: 8.5, sets: [{ reps: 14.5 }, { reps: 14 }] },
+          { name: 'Biceps', sets: [{ weightKg: 10, reps: 10 }] },
+          { name: 'Plancha lastre', sets: [{ weightKg: 10, durationS: 60 }] },
+          { name: 'Pull ups', label: 'banda negra', sets: [{ reps: 9, bandReps: 1.5 }] },
+        ],
+      },
+    ],
+  });
+
+  it('el plan sabe en qué ejercicio queda cada entrada, para la vista previa', async () => {
+    const db = await createMigratedTestDb();
+    const plan = await planImport(db, parseImportFile(json));
+    const [day] = plan.days;
+    expect(day.exercises).toEqual([
+      { kind: 'strength', usesWeight: false },
+      { kind: 'strength', usesWeight: false },
+      { kind: 'strength', usesWeight: true },
+      // Peso con tiempo y sin reps: una plancha con peso agregado, no un ejercicio con mancuernas.
+      { kind: 'timed', usesWeight: false },
+      { kind: 'strength', usesWeight: false },
+    ]);
+    expect(day.day.entries.map((entry, i) => summarizeSets(entry.sets, day.exercises[i]))).toEqual([
+      '+10 kg × 11.5 - 8 - 8',
+      '14.5 - 14',
+      '10 kg ×10 ×1',
+      '+10 kg × 60 s',
+      '9 (+1.5)',
+    ]);
+    expect(plan.newExercises).toEqual(['Plancha lastre']);
+  });
+
+  it('el tipo de la vista previa sale de la base cuando el ejercicio ya existe', async () => {
+    const db = await createMigratedTestDb();
+    const pullUps = (await findExerciseByName(db, 'Pull ups'))!;
+    await db.runAsync('UPDATE exercises SET uses_weight = 1 WHERE id = ?', [pullUps.id]);
+    await createExercise(db, { name: 'Plancha lastre', kind: 'timed', category: 'calistenia' });
+    const [day] = (await planImport(db, parseImportFile(json))).days;
+    expect(day.exercises[0]).toEqual({ kind: 'strength', usesWeight: true });
+    expect(day.exercises[3]).toEqual({ kind: 'timed', usesWeight: false });
+  });
+
+  it('guarda la dificultad, las medias reps y el peso agregado tal como vienen', async () => {
+    const db = await createMigratedTestDb();
+    const summary = await applyImport(db, await planImport(db, parseImportFile(json)));
+    expect(summary).toMatchObject({ workouts: 1, sets: 8, exercisesCreated: ['Plancha lastre'] });
+
+    const [workout] = await listWorkoutDetails(db);
+    expect(workout.exercises.map((e) => [e.exercise.name, e.label, e.difficulty])).toEqual([
+      ['Pull ups', null, 9],
+      ['Push ups', null, 8.5],
+      ['Biceps', null, null],
+      ['Plancha lastre', null, null],
+      ['Pull ups', 'banda negra', null],
+    ]);
+    const [pull, push, , plank, band] = workout.exercises;
+    expect(pull.exercise.usesWeight).toBe(false);
+    expect(pull.sets.map((s) => [s.weightKg, s.reps])).toEqual([
+      [10, 11.5],
+      [10, 8],
+      [10, 8],
+    ]);
+    expect(push.sets.map((s) => s.reps)).toEqual([14.5, 14]);
+    expect(plank.exercise).toMatchObject({ kind: 'timed', usesWeight: false });
+    expect(plank.sets[0]).toMatchObject({ weightKg: 10, durationS: 60, reps: null });
+    expect(band.sets[0]).toMatchObject({ reps: 9, bandReps: 1.5 });
   });
 });

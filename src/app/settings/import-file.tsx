@@ -9,9 +9,8 @@ import { Screen } from '@/components/ui/screen';
 import { Txt } from '@/components/ui/txt';
 import { spacing } from '@/constants/theme';
 import { useDb, useWrite } from '@/db/hooks';
-import type { ExerciseKind } from '@/db/types';
 import { formatDayShort } from '@/domain/dates';
-import { summarizeSets } from '@/domain/format';
+import { formatDifficulty, summarizeSets } from '@/domain/format';
 import { isImportFileError, parseImportFile } from '@/domain/import-file';
 import {
   applyImport,
@@ -20,7 +19,6 @@ import {
   type ImportSummary,
   type PlannedDay,
 } from '@/domain/notes-import';
-import type { ParsedSet } from '@/domain/notes-parser';
 import { pickTextFile } from '@/services/backup-files';
 
 const PREVIEW_DAYS = 10;
@@ -49,14 +47,6 @@ const EXAMPLE = `{
   ]
 }`;
 
-function inferKind(sets: ParsedSet[]): ExerciseKind {
-  if (sets.some((set) => set.distanceKm !== undefined)) return 'cardio';
-  const onlyDuration = sets.every(
-    (set) => set.durationS !== undefined && set.reps === undefined && set.weightKg === undefined,
-  );
-  return sets.length > 0 && onlyDuration ? 'timed' : 'strength';
-}
-
 function dayWithYear(iso: string): string {
   return `${formatDayShort(iso)} ${iso.slice(0, 4)}`;
 }
@@ -77,8 +67,13 @@ function PreviewDay({ item }: { item: PlannedDay }) {
         <Txt key={`${entry.line}-${index}`} variant="label">
           {entry.label ? `${entry.rawName} (${entry.label})` : entry.rawName}
           <Txt variant="label" color="textSecondary">
-            {`  ${summarizeSets(entry.sets, { kind: inferKind(entry.sets) })}`}
+            {`  ${summarizeSets(entry.sets, item.exercises[index])}`}
           </Txt>
+          {entry.difficulty !== undefined ? (
+            <Txt variant="label" color="textMuted">
+              {`  ${formatDifficulty(entry.difficulty)}`}
+            </Txt>
+          ) : null}
         </Txt>
       ))}
     </Card>
@@ -171,9 +166,11 @@ export default function ImportFileScreen() {
             {EXAMPLE}
           </Txt>
           <Txt variant="caption" color="textSecondary">
-            El peso (weightKg) es por mancuerna, bandReps son las repeticiones con banda,
-            durationS va en segundos y distanceKm en kilómetros. Un ejercicio que no exista en la
-            app se crea solo.
+            El peso (weightKg) es por mancuerna; en ejercicios con el peso del cuerpo (pull ups,
+            plancha) es el peso agregado. bandReps son las repeticiones con banda, durationS va en
+            segundos y distanceKm en kilómetros. Las repeticiones pueden terminar en .5 y cada
+            ejercicio puede traer difficulty (más de 0 y hasta 10). Un ejercicio que no exista en
+            la app se crea solo.
           </Txt>
         </Card>
       </Screen>

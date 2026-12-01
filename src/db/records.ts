@@ -1,6 +1,7 @@
 /**
  * Récords personales automáticos. Solo cuentan series hechas (`done = 1`); las reps con banda
- * nunca cuentan; el peso se compara tal como se anotó (por mancuerna).
+ * nunca cuentan; el peso se compara tal como se anotó (por mancuerna). En los ejercicios con el
+ * peso del cuerpo el récord es de reps (o de tiempo): el peso agregado no se mira.
  */
 import { formatDistance, formatDuration, formatNumber, formatPace, formatWeight } from '@/domain/format';
 

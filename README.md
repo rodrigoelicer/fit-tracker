@@ -148,11 +148,13 @@ importa nada y se listan todos los problemas con su ubicación.
 
 - **Sesión** (`workouts`): `date` en formato AAAA-MM-DD y `exercises`; opcionales `title` y `notes`
   (lista de textos). Puede ir sin ejercicios si tiene `title` o `notes`.
-- **Ejercicio**: `name` y `sets`; opcional `label`, un texto libre para esa sesión. Valen los
+- **Ejercicio**: `name` y `sets`; opcionales `label`, un texto libre para esa sesión, y
+  `difficulty`, la dificultad percibida (más de 0 y hasta 10, admite decimales). Valen los
   nombres y alias del catálogo ("Triceps" es "Triceps overhead"). Un nombre que no exista se crea,
   y su tipo sale de lo que traigan sus series.
-- **Serie**: al menos uno de `weightKg` (peso por mancuerna), `reps`, `bandReps` (repeticiones con
-  banda), `durationS` (segundos) y `distanceKm`.
+- **Serie**: al menos uno de `weightKg` (peso por mancuerna; en ejercicios con el peso del cuerpo,
+  como pull ups, es el peso agregado), `reps`, `bandReps` (repeticiones con banda; las dos pueden
+  terminar en .5), `durationS` (segundos) y `distanceKm`.
 - **Notas sueltas** (`dayNotes`): `date` y `text`, para días sin sesión.
 
 Las notas antiguas en texto libre se pasan a este formato con `parseNotes` y `toImportFile`

@@ -13,7 +13,7 @@ import { listRecordEvents } from '@/db/records';
 import { deleteWorkout, getWorkoutDetail } from '@/db/repo';
 import { getActiveWorkout, reopenWorkout, startWorkout } from '@/db/session';
 import { formatDayLong, formatDayShort } from '@/domain/dates';
-import { formatPace, formatSet } from '@/domain/format';
+import { formatDifficulty, formatPace, formatSet } from '@/domain/format';
 
 export default function WorkoutScreen() {
   const { id: idParam } = useLocalSearchParams<{ id: string }>();
@@ -105,6 +105,11 @@ export default function WorkoutScreen() {
               </Txt>
               {record ? <RecordBadge metric={record.metric} /> : null}
             </View>
+            {item.difficulty !== null ? (
+              <Txt variant="caption" color="textSecondary" tabular>
+                {formatDifficulty(item.difficulty)}
+              </Txt>
+            ) : null}
             {done.length === 0 ? (
               <Txt variant="label" color="textMuted">
                 Sin series

@@ -82,6 +82,38 @@ describe('startWorkout', () => {
     expect(detail.exercises[2].sets).toHaveLength(1);
   });
 
+  it('las series precargadas de pull ups con peso agregado y medias reps lo conservan', async () => {
+    const db = await createMigratedTestDb();
+    await pastWorkout(db, '2026-11-20', ['Pull ups', 'Dead hang'], {
+      values: {
+        'Pull ups': [{ weightKg: 10, reps: 8.5 }, { weightKg: 10, reps: 7 }, { reps: 10.5 }],
+        'Dead hang': [{ weightKg: 5, durationS: 30 }],
+      },
+    });
+    const pullUps = await ex(db, 'Pull ups');
+    const hang = await ex(db, 'Dead hang');
+    expect(pullUps.usesWeight).toBe(false);
+    const id = await startWorkout(db, { exerciseIds: [pullUps.id, hang.id], now: NOW });
+    const detail = (await getWorkoutDetail(db, id))!;
+    expect(detail.exercises[0].sets.map((s) => [s.weightKg, s.reps, s.done])).toEqual([
+      [10, 8.5, false],
+      [10, 7, false],
+      [null, 10.5, false],
+    ]);
+    expect(detail.exercises[1].sets.map((s) => [s.weightKg, s.durationS])).toEqual([[5, 30]]);
+
+    // Confirmarla tal cual no cambia nada; la siguiente planificada copia la última.
+    await completeSet(db, detail.exercises[0].sets[0].id, { weightKg: 10, reps: 8.5 }, NOW);
+    await addPlannedSet(db, detail.exercises[0].id);
+    const after = (await getWorkoutDetail(db, id))!;
+    expect(after.exercises[0].sets.map((s) => [s.weightKg, s.reps, s.done])).toEqual([
+      [10, 8.5, true],
+      [10, 7, false],
+      [null, 10.5, false],
+      [null, 10.5, false],
+    ]);
+  });
+
   it('copia título y ejercicios (sin etiquetas) desde otra sesión', async () => {
     const db = await createMigratedTestDb();
     const source = await createWorkout(db, { date: '2026-11-10', title: 'Brazos', finishedAt: 'x' });

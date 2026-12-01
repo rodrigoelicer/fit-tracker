@@ -98,9 +98,9 @@ export default function WorkoutScreen() {
           <Card key={item.id}>
             <View style={styles.exerciseHeader}>
               <Txt variant="bodyStrong" style={styles.exerciseName}>
-                {item.label ?? item.exercise.name}
+                {item.exercise.name}
                 {item.label ? (
-                  <Txt variant="body" color="textMuted">{`  ${item.exercise.name}`}</Txt>
+                  <Txt variant="body" color="textMuted">{`  ${item.label}`}</Txt>
                 ) : null}
               </Txt>
               {record ? <RecordBadge metric={record.metric} /> : null}

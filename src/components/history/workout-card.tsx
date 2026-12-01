@@ -37,9 +37,9 @@ export function WorkoutCard({ workout, records, onPress }: WorkoutCardProps) {
           <View key={item.id} style={styles.exercise}>
             <View style={styles.nameRow}>
               <Txt variant="body" style={styles.name}>
-                {item.label ?? item.exercise.name}
+                {item.exercise.name}
                 {item.label ? (
-                  <Txt variant="body" color="textMuted">{`  ${item.exercise.name}`}</Txt>
+                  <Txt variant="body" color="textMuted">{`  ${item.label}`}</Txt>
                 ) : null}
               </Txt>
               {record ? <RecordBadge metric={record} compact /> : null}
@@ -64,17 +64,10 @@ export function WorkoutCard({ workout, records, onPress }: WorkoutCardProps) {
 const styles = StyleSheet.create({
   titleRow: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.sm },
   title: { flexShrink: 1 },
-  // Una línea por ejercicio, como en las notas: nombre a la izquierda y series a la derecha.
-  // Si las series no caben (varios bloques de peso, listas largas), bajan a la línea siguiente.
-  exercise: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'baseline',
-    justifyContent: 'space-between',
-    columnGap: spacing.md,
-    rowGap: 2,
-  },
-  nameRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, flexShrink: 1 },
+  // Cada ejercicio en dos líneas: el nombre y, debajo, sus series. El resumen es largo (lleva
+  // escritas las series y las repeticiones) y así queda siempre en el mismo lugar.
+  exercise: { gap: 2 },
+  nameRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   name: { flexShrink: 1 },
-  summary: { flexShrink: 1, textAlign: 'right' },
+  summary: {},
 });

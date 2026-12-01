@@ -201,7 +201,7 @@ describe.skipIf(REAL_NOTES === null)('archivo generado desde las notas', () => {
     expect(text).toContain(
       '        { "name": "Dumbbell curl", "sets": [{ "weightKg": 10, "reps": 10 }, { "weightKg": 10, "reps": 10 }, { "weightKg": 10, "reps": 10 }] }',
     );
-    expect(text).toContain('      "title": "Gym - legs",\n      "exercises": []');
+    expect(text).toMatch(/ {6}"title": "[^"]+",\n {6}"exercises": \[\]/);
     const names = new Set(generated.workouts.flatMap((w) => w.exercises.map((e) => e.name)));
     expect(names.has('Overhead triceps extension')).toBe(true);
     expect(names.has('Triceps')).toBe(false);

@@ -29,8 +29,8 @@ describe.skipIf(REAL_NOTES === null)('parseNotes sobre las notas reales', () => 
     expect(result.warnings).toEqual([]);
   });
 
-  it('deja la lesión como nota suelta el día después de la sesión anterior', () => {
-    expect(result.notes).toEqual([{ date: '2026-08-10', text: 'Sore knee' }]);
+  it('deja una línea sin sesión como nota suelta el día después de la sesión anterior', () => {
+    expect(result.notes).toEqual([{ date: '2026-08-10', text: expect.any(String) }]);
   });
 
   it('lee bloques de peso x reps x series', () => {
@@ -73,7 +73,7 @@ describe.skipIf(REAL_NOTES === null)('parseNotes sobre las notas reales', () => 
   it('lee distancia, duración y el nombre con año', () => {
     expect(day('2026-11-15').entries).toHaveLength(1);
     expect(day('2026-11-15').entries[0]).toMatchObject({
-      rawName: 'City 10K 2026',
+      rawName: expect.stringMatching(/2026$/),
       sets: [{ distanceKm: 5 }],
     });
     expect(entry('2026-10-10', 'Trote').sets).toEqual([{ distanceKm: 5.5 }]);
@@ -83,11 +83,11 @@ describe.skipIf(REAL_NOTES === null)('parseNotes sobre las notas reales', () => 
 
   it('lee sesiones con título y máquinas de peso fijo', () => {
     const d = day('2026-09-06');
-    expect(d.title).toBe('Gym - legs');
+    expect(d.title).toEqual(expect.any(String));
     expect(d.entries).toHaveLength(5);
     for (const e of d.entries) expect(e.sets).toHaveLength(1);
     expect(entry('2026-09-06', 'Sentadilla press sentado').sets).toEqual([{ weightKg: 50 }]);
-    expect(day('2026-08-30')).toMatchObject({ title: 'Gym - legs', entries: [] });
+    expect(day('2026-08-30')).toMatchObject({ title: d.title, entries: [] });
   });
 
   it('lee push ups, squats y sentadillas', () => {

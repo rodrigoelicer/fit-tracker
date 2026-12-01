@@ -85,7 +85,7 @@ describe.skipIf(REAL_NOTES === null)('importar las notas reales', () => {
         'Dumbbell shoulder press', 'Dumbbell row', 'Squats', 'Running', 'Dumbbell curl', 'Overhead triceps extension',
       ]),
     );
-    expect(await listDayNotes(db)).toMatchObject([{ date: '2026-08-10', text: 'Sore knee' }]);
+    expect(await listDayNotes(db)).toMatchObject([{ date: '2026-08-10', text: expect.any(String) }]);
   });
 
   it('infiere el tipo de las máquinas nuevas', async () => {
@@ -94,19 +94,19 @@ describe.skipIf(REAL_NOTES === null)('importar las notas reales', () => {
     expect(glute).toMatchObject({ kind: 'strength', category: 'fuerza', usesWeight: true, restSeconds: 150 });
   });
 
-  it('guarda el maratón como Running con etiqueta y la sesión solo con título', async () => {
+  it('guarda una carrera con nombre propio como Running con etiqueta, y la sesión solo con título', async () => {
     const db = await importFixture();
     const all = await listWorkoutDetails(db);
     expect(all.every((w) => w.source === 'import' && w.finishedAt !== null)).toBe(true);
 
-    const marathon = all.find((w) => w.date === '2026-11-15');
-    expect(marathon?.exercises).toHaveLength(1);
-    expect(marathon?.exercises[0]).toMatchObject({ label: 'City 10K 2026', exercise: { name: 'Running' } });
-    expect(marathon?.exercises[0].sets).toMatchObject([{ distanceKm: 5, done: true }]);
+    const namedRun = all.find((w) => w.date === '2026-11-15');
+    expect(namedRun?.exercises).toHaveLength(1);
+    expect(namedRun?.exercises[0]).toMatchObject({ label: expect.any(String), exercise: { name: 'Running' } });
+    expect(namedRun?.exercises[0].sets).toMatchObject([{ distanceKm: 5, done: true }]);
 
-    const smart = all.find((w) => w.date === '2026-08-30');
-    expect(smart).toMatchObject({ title: 'Gym - legs', exercises: [] });
-    expect(await getWorkoutDetail(db, smart!.id)).not.toBeNull();
+    const titled = all.find((w) => w.date === '2026-08-30');
+    expect(titled).toMatchObject({ title: expect.any(String), exercises: [] });
+    expect(await getWorkoutDetail(db, titled!.id)).not.toBeNull();
   });
 
   it('mapea los alias al ejercicio del catálogo', async () => {

@@ -222,11 +222,11 @@ describe('importar dificultad, medias repeticiones y peso agregado', () => {
       { kind: 'strength', usesWeight: false },
     ]);
     expect(day.day.entries.map((entry, i) => summarizeSets(entry.sets, day.exercises[i]))).toEqual([
-      '+10 kg × 11.5 - 8 - 8',
-      '14.5 - 14',
-      '10 kg ×10 ×1',
-      '+10 kg × 60 s',
-      '9 (+1.5)',
+      '3 sets · 11.5, 8, 8 reps · +10 kg',
+      '2 sets · 14.5, 14 reps',
+      '1 set · 10 reps · 10 kg',
+      '1 set · 60 s · +10 kg',
+      '1 set · 9 (+1.5) reps',
     ]);
     expect(plan.newExercises).toEqual(['Plancha lastre']);
   });

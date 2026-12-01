@@ -45,11 +45,11 @@ describe('números y tiempos', () => {
 
 describe('formatSet', () => {
   it('fuerza', () => {
-    expect(formatSet({ weightKg: 10, reps: 10 }, strength)).toBe('10 kg × 10');
-    expect(formatSet({ reps: 10 }, strength)).toBe('10');
-    expect(formatSet({ reps: 9, bandReps: 1 }, strength)).toBe('9 (+1)');
-    expect(formatSet({ bandReps: 9 }, strength)).toBe('(+9)');
-    expect(formatSet({ reps: 0, bandReps: 9 }, strength)).toBe('(+9)');
+    expect(formatSet({ weightKg: 10, reps: 10 }, strength)).toBe('10 reps · 10 kg');
+    expect(formatSet({ reps: 10 }, strength)).toBe('10 reps');
+    expect(formatSet({ reps: 9, bandReps: 1 }, strength)).toBe('9 (+1) reps');
+    expect(formatSet({ bandReps: 9 }, strength)).toBe('(+9) reps');
+    expect(formatSet({ reps: 0, bandReps: 9 }, strength)).toBe('(+9) reps');
     expect(formatSet({ weightKg: 35 }, strength)).toBe('35 kg');
   });
 
@@ -67,7 +67,7 @@ describe('formatSet', () => {
 describe('summarizeSets', () => {
   it('agrupa series consecutivas iguales con peso', () => {
     const three = [10, 10, 10].map((reps) => ({ weightKg: 10, reps }));
-    expect(summarizeSets(three, strength)).toBe('10 kg ×10 ×3');
+    expect(summarizeSets(three, strength)).toBe('3 sets · 10, 10, 10 reps · 10 kg');
     expect(
       summarizeSets(
         [
@@ -77,8 +77,8 @@ describe('summarizeSets', () => {
         ],
         strength,
       ),
-    ).toBe('9 kg ×10 ×2 · 10 kg ×10 ×1');
-    expect(summarizeSets([{ weightKg: 35 }], strength)).toBe('35 kg');
+    ).toBe('3 sets · 10, 10, 10 reps · 9, 9, 10 kg');
+    expect(summarizeSets([{ weightKg: 35 }], strength)).toBe('1 set · 35 kg');
   });
 
   it('no agrupa series iguales que no son consecutivas', () => {
@@ -91,7 +91,7 @@ describe('summarizeSets', () => {
         ],
         strength,
       ),
-    ).toBe('9 kg ×10 ×1 · 10 kg ×10 ×1 · 9 kg ×10 ×1');
+    ).toBe('3 sets · 10, 10, 10 reps · 9, 10, 9 kg');
   });
 
   it('fuerza sin peso', () => {
@@ -106,18 +106,18 @@ describe('summarizeSets', () => {
         ],
         strength,
       ),
-    ).toBe('10 - 6 (+3) - 5 (+3) - (+9) - (+6)');
-    expect(summarizeSets([{ reps: 10 }, { reps: 10 }, { reps: 10 }], strength)).toBe('×10 ×3');
-    expect(summarizeSets([{ reps: 10 }, { reps: 9 }], strength)).toBe('10 - 9');
-    expect(summarizeSets([{ reps: 10 }], strength)).toBe('10');
+    ).toBe('5 sets · 10, 6 (+3), 5 (+3), (+9), (+6) reps');
+    expect(summarizeSets([{ reps: 10 }, { reps: 10 }, { reps: 10 }], strength)).toBe('3 sets · 10, 10, 10 reps');
+    expect(summarizeSets([{ reps: 10 }, { reps: 9 }], strength)).toBe('2 sets · 10, 9 reps');
+    expect(summarizeSets([{ reps: 10 }], strength)).toBe('1 set · 10 reps');
     expect(summarizeSets([{ reps: 10, bandReps: 1 }, { reps: 10, bandReps: 1 }], strength)).toBe(
-      '10 (+1) - 10 (+1)',
+      '2 sets · 10 (+1), 10 (+1) reps',
     );
   });
 
   it('con tiempo, cardio y vacío', () => {
-    expect(summarizeSets([{ durationS: 60 }], timed)).toBe('60 s');
-    expect(summarizeSets([{ durationS: 30 }, { durationS: 40 }], timed)).toBe('30 s - 40 s');
+    expect(summarizeSets([{ durationS: 60 }], timed)).toBe('1 set · 60 s');
+    expect(summarizeSets([{ durationS: 30 }, { durationS: 40 }], timed)).toBe('2 sets · 30 s, 40 s');
     expect(summarizeSets([{ distanceKm: 5.5 }], cardio)).toBe('5.5 km');
     expect(summarizeSets([{ distanceKm: 5, durationS: 1710 }], cardio)).toBe(
       '5 km in 28:30 (5:42 /km)',
@@ -131,41 +131,41 @@ describe('medias repeticiones', () => {
   it('10.5 se muestra tal cual, sin redondear ni rellenar con ceros', () => {
     expect(formatNumber(10.5)).toBe('10.5');
     expect(formatNumber(0.5)).toBe('0.5');
-    expect(formatSet({ reps: 10.5 }, bodyweight)).toBe('10.5');
-    expect(formatSet({ reps: 9, bandReps: 1.5 }, bodyweight)).toBe('9 (+1.5)');
-    expect(formatSet({ reps: 0, bandReps: 4.5 }, bodyweight)).toBe('(+4.5)');
-    expect(formatSet({ weightKg: 10, reps: 10.5 }, strength)).toBe('10 kg × 10.5');
+    expect(formatSet({ reps: 10.5 }, bodyweight)).toBe('10.5 reps');
+    expect(formatSet({ reps: 9, bandReps: 1.5 }, bodyweight)).toBe('9 (+1.5) reps');
+    expect(formatSet({ reps: 0, bandReps: 4.5 }, bodyweight)).toBe('(+4.5) reps');
+    expect(formatSet({ weightKg: 10, reps: 10.5 }, strength)).toBe('10.5 reps · 10 kg');
   });
 
   it('se agrupan y se listan como cualquier otra repetición', () => {
-    expect(summarizeSets([{ reps: 10.5 }, { reps: 10.5 }], bodyweight)).toBe('×10.5 ×2');
+    expect(summarizeSets([{ reps: 10.5 }, { reps: 10.5 }], bodyweight)).toBe('2 sets · 10.5, 10.5 reps');
     expect(summarizeSets([{ reps: 10.5 }, { reps: 9 }, { reps: 8.5 }], bodyweight)).toBe(
-      '10.5 - 9 - 8.5',
+      '3 sets · 10.5, 9, 8.5 reps',
     );
     // 10 y 10.5 no son iguales: no se agrupan.
-    expect(summarizeSets([{ reps: 10 }, { reps: 10.5 }], bodyweight)).toBe('10 - 10.5');
+    expect(summarizeSets([{ reps: 10 }, { reps: 10.5 }], bodyweight)).toBe('2 sets · 10, 10.5 reps');
     expect(
       summarizeSets(
         [10.5, 10.5, 10].map((reps) => ({ weightKg: 10, reps })),
         strength,
       ),
-    ).toBe('10 kg × 10.5 - 10.5 - 10');
+    ).toBe('3 sets · 10.5, 10.5, 10 reps · 10 kg');
   });
 });
 
 describe('peso agregado en ejercicios con el peso del cuerpo', () => {
   it('una serie lleva "+" delante del peso; con mancuernas no', () => {
-    expect(formatSet({ weightKg: 10, reps: 8 }, bodyweight)).toBe('+10 kg × 8');
-    expect(formatSet({ weightKg: 2.5, reps: 11.5 }, bodyweight)).toBe('+2.5 kg × 11.5');
-    expect(formatSet({ weightKg: 5, reps: 9, bandReps: 1 }, bodyweight)).toBe('+5 kg × 9 (+1)');
-    expect(formatSet({ weightKg: 10, reps: 8 }, strength)).toBe('10 kg × 8');
+    expect(formatSet({ weightKg: 10, reps: 8 }, bodyweight)).toBe('8 reps · +10 kg');
+    expect(formatSet({ weightKg: 2.5, reps: 11.5 }, bodyweight)).toBe('11.5 reps · +2.5 kg');
+    expect(formatSet({ weightKg: 5, reps: 9, bandReps: 1 }, bodyweight)).toBe('9 (+1) reps · +5 kg');
+    expect(formatSet({ weightKg: 10, reps: 8 }, strength)).toBe('8 reps · 10 kg');
     // 0 kg agregados es lo mismo que nada.
-    expect(formatSet({ weightKg: 0, reps: 8 }, bodyweight)).toBe('8');
-    expect(formatSet({ weightKg: null, reps: 8 }, bodyweight)).toBe('8');
+    expect(formatSet({ weightKg: 0, reps: 8 }, bodyweight)).toBe('8 reps');
+    expect(formatSet({ weightKg: null, reps: 8 }, bodyweight)).toBe('8 reps');
   });
 
   it('con tiempo: plancha con peso', () => {
-    expect(formatSet({ weightKg: 10, durationS: 60 }, timed)).toBe('+10 kg × 60 s');
+    expect(formatSet({ weightKg: 10, durationS: 60 }, timed)).toBe('60 s · +10 kg');
     expect(formatSet({ durationS: 60 }, timed)).toBe('60 s');
     expect(formatSet({ weightKg: 10 }, timed)).toBe('+10 kg');
   });
@@ -181,10 +181,10 @@ describe('peso agregado en ejercicios con el peso del cuerpo', () => {
         ],
         bodyweight,
       ),
-    ).toBe('+10 kg × 11.5 - 8 - 8 - 5');
+    ).toBe('4 sets · 11.5, 8, 8, 5 reps · +10 kg');
     const three = [10, 10, 10].map((reps) => ({ weightKg: 10, reps }));
-    expect(summarizeSets(three, bodyweight)).toBe('+10 kg ×10 ×3');
-    expect(summarizeSets(three, strength)).toBe('10 kg ×10 ×3');
+    expect(summarizeSets(three, bodyweight)).toBe('3 sets · 10, 10, 10 reps · +10 kg');
+    expect(summarizeSets(three, strength)).toBe('3 sets · 10, 10, 10 reps · 10 kg');
   });
 
   it('series con y sin peso en la misma sesión', () => {
@@ -193,16 +193,16 @@ describe('peso agregado en ejercicios con el peso del cuerpo', () => {
         [{ reps: 12 }, { weightKg: 10, reps: 8 }, { weightKg: 10, reps: 8 }, { weightKg: 0, reps: 10 }],
         bodyweight,
       ),
-    ).toBe('×12 ×1 · +10 kg ×8 ×2 · ×10 ×1');
+    ).toBe('4 sets · 12, 8, 8, 10 reps · 0, +10, +10, 0 kg');
     // Sin peso real (0 kg) se resume como siempre.
-    expect(summarizeSets([{ weightKg: 0, reps: 10 }, { reps: 10 }], bodyweight)).toBe('×10 ×2');
+    expect(summarizeSets([{ weightKg: 0, reps: 10 }, { reps: 10 }], bodyweight)).toBe('2 sets · 10, 10 reps');
   });
 
   it('con tiempo se separa con "·" para no confundir "-" con el "+"', () => {
     expect(
       summarizeSets([{ weightKg: 10, durationS: 60 }, { weightKg: 10, durationS: 45 }, { durationS: 30 }], timed),
-    ).toBe('+10 kg × 60 s · +10 kg × 45 s · 30 s');
-    expect(summarizeSets([{ durationS: 30 }, { durationS: 40 }], timed)).toBe('30 s - 40 s');
+    ).toBe('3 sets · 60 s, 45 s, 30 s · +10, +10, 0 kg');
+    expect(summarizeSets([{ durationS: 30 }, { durationS: 40 }], timed)).toBe('2 sets · 30 s, 40 s');
   });
 });
 

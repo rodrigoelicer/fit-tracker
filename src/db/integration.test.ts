@@ -87,12 +87,12 @@ describe.skipIf(REAL_NOTES === null)('historial real importado', () => {
       const entry = workout.exercises.find((e) => e.exercise.name === name)!;
       return summarizeSets(entry.sets, entry.exercise);
     };
-    expect(summaryOf('2026-11-27', 'Overhead triceps extension')).toBe('11.5 kg ×10 ×3');
-    expect(summaryOf('2026-10-11', 'Dumbbell curl')).toBe('9 kg ×10 ×2 · 10 kg ×10 ×1');
-    expect(summaryOf('2026-10-12', 'Pull ups')).toBe('10 - 6 (+3) - 5 (+3) - (+9) - (+6)');
-    expect(summaryOf('2026-09-12', 'Push ups')).toBe('×10 ×3');
-    expect(summaryOf('2026-09-06', 'Glute')).toBe('35 kg');
-    expect(summaryOf('2026-11-26', 'Dead hang')).toBe('60 s');
+    expect(summaryOf('2026-11-27', 'Overhead triceps extension')).toBe('3 sets · 10, 10, 10 reps · 11.5 kg');
+    expect(summaryOf('2026-10-11', 'Dumbbell curl')).toBe('3 sets · 10, 10, 10 reps · 9, 9, 10 kg');
+    expect(summaryOf('2026-10-12', 'Pull ups')).toBe('5 sets · 10, 6 (+3), 5 (+3), (+9), (+6) reps');
+    expect(summaryOf('2026-09-12', 'Push ups')).toBe('3 sets · 10, 10, 10 reps');
+    expect(summaryOf('2026-09-06', 'Glute')).toBe('1 set · 35 kg');
+    expect(summaryOf('2026-11-26', 'Dead hang')).toBe('1 set · 60 s');
     expect(summaryOf('2026-10-10', 'Running')).toBe('5.5 km');
   });
 
@@ -125,7 +125,7 @@ describe.skipIf(REAL_NOTES === null)('historial real importado', () => {
 
     const [today] = await listWorkoutDetails(db, { from: TODAY });
     expect(today.exercises).toHaveLength(1);
-    expect(summarizeSets(today.exercises[0].sets, today.exercises[0].exercise)).toBe('10 kg ×12 ×1');
+    expect(summarizeSets(today.exercises[0].sets, today.exercises[0].exercise)).toBe('1 set · 12 reps · 10 kg');
     const comparison = await getMonthComparison(db, TODAY, TODAY);
     expect(comparison.lines[0]).toMatchObject({ current: 16, previous: 16 });
     expect(comparison.lines[1]).toMatchObject({ current: 6235.5 });

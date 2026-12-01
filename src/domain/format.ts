@@ -76,13 +76,26 @@ function cardioDuration(seconds: number): string {
   return formatClock(seconds);
 }
 
+function plural(count: number, one: string, many: string): string {
+  return `${count} ${count === 1 ? one : many}`;
+}
+
+/** Agrega la unidad a un valor: "10 reps", "1 rep", "9 (+1) reps". Sin unidad lo deja igual. */
+function withUnit(text: string, unit: string): string {
+  if (!unit) return text;
+  return `${text} ${text === '1' ? unit.replace(/s$/, '') : unit}`;
+}
+
+/** Duración de una serie por tiempo, o '' si no tiene. */
+function durationText(set: SetValues): string {
+  return has(set.durationS) ? formatDuration(set.durationS) : '';
+}
+
+/**
+ * Una serie sola, con cada número acompañado de su unidad: "10 reps · 10 kg", "9 (+1) reps",
+ * "60 s · +10 kg" (peso agregado), "5 km in 28:30".
+ */
 export function formatSet(set: SetValues, exercise: SetFormatExercise): string {
-  if (exercise.kind === 'timed') {
-    const duration = has(set.durationS) ? formatDuration(set.durationS) : '';
-    const weight = weightText(set, exercise);
-    if (weight === null) return duration;
-    return duration ? `${weight} × ${duration}` : weight;
-  }
   if (exercise.kind === 'cardio') {
     const distance = has(set.distanceKm) && set.distanceKm > 0 ? set.distanceKm : null;
     const duration = has(set.durationS) && set.durationS > 0 ? set.durationS : null;
@@ -93,24 +106,36 @@ export function formatSet(set: SetValues, exercise: SetFormatExercise): string {
     if (duration !== null) return cardioDuration(duration);
     return '';
   }
-  const reps = repsText(set);
-  const weight = weightText(set, exercise);
-  if (weight !== null) return reps ? `${weight} × ${reps}` : weight;
-  return reps;
+  const timed = exercise.kind === 'timed';
+  const value = timed ? durationText(set) : repsText(set);
+  const body = value ? withUnit(value, timed ? '' : 'reps') : '';
+  return [body, weightText(set, exercise)].filter(Boolean).join(' · ');
 }
 
-/** Resumen de las series hechas de un ejercicio en una sesión, en la notación del usuario. */
+/**
+ * Peso de varias series: "10 kg" o "+10 kg" si todas llevan el mismo, y una lista por serie si
+ * cambia ("32, 36, 36, 41 kg"; 0 es una serie sin peso). null si ninguna lleva peso.
+ */
+function weightList(sets: SetValues[], exercise: SetFormatExercise): string | null {
+  const texts = sets.map((set) => weightText(set, exercise));
+  if (texts.every((text) => text === null)) return null;
+  if (texts.every((text) => text === texts[0])) return texts[0];
+  const sign = exercise.usesWeight ? '' : '+';
+  const perSet = sets.map((set, index) =>
+    texts[index] === null ? '0' : `${sign}${formatNumber(set.weightKg as number)}`,
+  );
+  return `${perSet.join(', ')} kg`;
+}
+
+/**
+ * Resumen de las series de un ejercicio en una línea, siempre con la misma forma: cuántas series,
+ * lo que se hizo en cada una y el peso. "3 sets · 10, 10, 10 reps · 10 kg", "3 sets · 10, 9 (+1),
+ * 7 reps", "2 sets · 60 s, 60 s · +10 kg", "5 sets · 10, 10, 10, 8, 8 reps · 32, 36, 36, 41, 41 kg".
+ * Las series y las repeticiones llevan su nombre para que no se confundan. Cardio: una entrada por
+ * serie, con el ritmo.
+ */
 export function summarizeSets(sets: SetValues[], exercise: SetFormatExercise): string {
   if (sets.length === 0) return '';
-  const anyWeight = sets.some((set) => weightText(set, exercise) !== null);
-
-  if (exercise.kind === 'timed') {
-    // Con peso, " - " se confundiría con el "+" del peso agregado: "60 s - +5 kg × 30 s".
-    return sets
-      .map((set) => formatSet(set, exercise))
-      .filter(Boolean)
-      .join(anyWeight ? ' · ' : ' - ');
-  }
 
   if (exercise.kind === 'cardio') {
     return sets
@@ -127,41 +152,18 @@ export function summarizeSets(sets: SetValues[], exercise: SetFormatExercise): s
       .join(' · ');
   }
 
-  if (anyWeight) {
-    // Se agrupan las series consecutivas con el mismo peso. Si además repiten las repeticiones se
-    // cuentan ("10 kg ×10 ×3"); si no, se listan ("+10 kg × 11.5 - 8 - 5.5").
-    const groups: { weight: string | null; reps: string[] }[] = [];
-    for (const set of sets) {
-      const weight = weightText(set, exercise);
-      const last = groups[groups.length - 1];
-      if (last && last.weight === weight) {
-        last.reps.push(repsText(set));
-      } else {
-        groups.push({ weight, reps: [repsText(set)] });
-      }
-    }
-    return groups
-      .map((group) => {
-        const weight = group.weight ?? '';
-        const reps = group.reps.filter(Boolean);
-        if (reps.length === 0) return weight;
-        const equal = reps.length === group.reps.length && reps.every((r) => r === reps[0]);
-        const body = equal ? `×${reps[0]} ×${reps.length}` : `× ${reps.join(' - ')}`;
-        return weight ? `${weight} ${body}` : body;
-      })
-      .filter(Boolean)
-      .join(' · ');
-  }
-
-  const noBand = sets.every((set) => !has(set.bandReps) || set.bandReps === 0);
-  const allEqual = sets.every((set) => set.reps === sets[0].reps);
-  if (noBand && allEqual && sets.length >= 2 && has(sets[0].reps)) {
-    return `×${formatNumber(sets[0].reps)} ×${sets.length}`;
-  }
-  return sets
-    .map(repsText)
-    .filter(Boolean)
-    .join(' - ');
+  const timed = exercise.kind === 'timed';
+  const values = sets.map(timed ? durationText : repsText).filter(Boolean);
+  const count = plural(sets.length, 'set', 'sets');
+  const done =
+    values.length === 0
+      ? ''
+      : timed
+        ? values.join(', ')
+        : values.length === 1
+          ? withUnit(values[0], 'reps')
+          : `${values.join(', ')} reps`;
+  return [count, done, weightList(sets, exercise)].filter(Boolean).join(' · ');
 }
 
 /** Dificultad percibida de un ejercicio en una sesión: "Difficulty 8.5". */

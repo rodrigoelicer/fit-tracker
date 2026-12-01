@@ -15,4 +15,8 @@ config.server.enhanceMiddleware = (middleware) => {
   };
 };
 
+// El equipo de desarrollo tiene 8 GB: sin esto Metro abre un proceso por núcleo, y al compilar el
+// APK corre al mismo tiempo que Gradle.
+config.maxWorkers = 2;
+
 module.exports = config;

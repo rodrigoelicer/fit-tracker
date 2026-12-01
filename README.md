@@ -20,27 +20,56 @@ con algo de retraso. La hora exacta solo se puede comprobar en el APK.
 
 ## Generar el APK instalable
 
-Se compila en la nube de Expo (no hace falta Android Studio). La primera vez:
+Se compila en este Mac, sin subir nada a ningún servicio:
 
 ```bash
-npx eas-cli@latest login      # cuenta gratuita de expo.dev
-npx eas-cli@latest init       # enlaza el proyecto con la cuenta
+npm run apk
 ```
 
-Y cada vez que quieras una versión nueva:
+Deja el archivo en `dist/fit-tracker.apk` (unos 36 MB). Tarda entre 6 y 10 minutos y usa bastante
+memoria mientras corre, así que conviene tener cerrado el emulador.
+
+- **Llave de firma**: se crea sola la primera vez en `~/.fit-tracker/` (la llave y su contraseña).
+  Android solo instala una versión nueva encima de la anterior, conservando los datos, si las dos
+  llevan la misma firma. Si esa carpeta se pierde, hay que exportar un respaldo desde la app,
+  desinstalarla, instalar la versión nueva y restaurar el respaldo.
+- **Sin permiso de internet**: `app.json` lo bloquea (`blockedPermissions`), así que la app
+  instalada no puede conectarse a nada. Por lo mismo, este APK no sirve para desarrollar con
+  recarga en vivo; para eso está Expo Go.
+- **Solo arm64**: es la arquitectura de los teléfonos actuales y del emulador de este Mac.
+- `npm run apk -- --clean` regenera la carpeta `android/` desde cero. Úsalo después de cambiar
+  permisos, plugins o el ícono en `app.json`.
+
+### Pasarlo al teléfono
+
+Por wifi, con el teléfono y el Mac en la misma red:
 
 ```bash
-npx eas-cli@latest build --platform android --profile preview
+ipconfig getifaddr en0                     # la dirección del Mac en la red
+cd dist && python3 -m http.server 8000     # Ctrl+C para cerrarlo al terminar
 ```
 
-Al terminar entrega un enlace y un código QR para descargar e instalar el APK. El plan gratuito
-permite 15 compilaciones de Android al mes, en cola de baja prioridad.
+En el navegador del teléfono abre `http://<dirección del Mac>:8000/fit-tracker.apk`, descarga el
+archivo y ábrelo. Android pide permitir la instalación desde el navegador y puede advertir que la
+app es desconocida.
+
+Por cable, con la depuración USB activada en el teléfono:
+
+```bash
+~/Library/Android/sdk/platform-tools/adb install -r dist/fit-tracker.apk
+```
+
+### Alternativa: compilar en la nube de Expo
+
+`npx eas-cli@latest build --platform android --profile preview` (con cuenta gratuita de expo.dev y
+`npx eas-cli@latest init` la primera vez) compila sin usar este Mac. A cambio sube el código del
+proyecto a Expo y firma con otra llave: un APK de la nube no se instala encima de uno compilado acá.
 
 ## Probarla en el emulador de Android
 
-El emulador está instalado en `~/Library/Android` (Java 17, SDK y una imagen de Android 16, unos
-3.6 GB, sin tocar el sistema). Sirve para probar sin el teléfono; usa cerca de 3 GB de memoria
-mientras corre.
+El emulador y las herramientas de compilación están en `~/Library/Android` (Java 17, SDK, NDK y una
+imagen de Android 16, unos 7 GB, sin tocar el sistema). Sirve para probar sin el teléfono; usa cerca
+de 3 GB de memoria mientras corre.
 
 ```bash
 export ANDROID_HOME="$HOME/Library/Android/sdk"
@@ -51,16 +80,20 @@ emulator -avd fit_tracker &      # abre el teléfono virtual
 npx expo start --android         # instala Expo Go ahí y abre la app
 ```
 
-Para apagarlo: `adb emu kill`. Para desinstalarlo todo: borrar `~/Library/Android` y
-`~/.android/avd`.
+Para probar ahí el APK en vez de Expo Go: `adb install -r dist/fit-tracker.apk` y abrir Fit Tracker
+desde el menú de apps.
 
-Lo que en Expo Go se comporta distinto que en el APK (comprobado en el emulador):
+Para apagarlo: `adb emu kill`. Para desinstalarlo todo: borrar `~/Library/Android`, `~/.android/avd`
+y `~/.gradle` (lo que descarga la compilación, unos 3 GB).
+
+Lo que en Expo Go se comporta distinto que en el APK (las dos cosas comprobadas en el emulador):
 
 - El aviso de fin de descanso llega, pero puede retrasarse hasta un par de minutos: Expo Go no
-  tiene el permiso de alarmas exactas. En el APK se programa como alarma exacta.
+  tiene el permiso de alarmas exactas. En el APK se programa como alarma exacta y llegó con menos
+  de una décima de segundo de atraso, también con la pantalla bloqueada.
 - No se puede crear el canal de notificaciones propio ("Descanso"); el aviso sale por el canal por
-  defecto.
-- Tocar la notificación no trae la app al frente.
+  defecto. En el APK el canal existe.
+- Tocar la notificación no trae la app al frente. En el APK sí.
 
 ## Comandos
 

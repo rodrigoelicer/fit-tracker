@@ -170,7 +170,8 @@ export default function ImportFileScreen() {
             plancha) es el peso agregado. bandReps son las repeticiones con banda, durationS va en
             segundos y distanceKm en kilómetros. Las repeticiones pueden terminar en .5 y cada
             ejercicio puede traer difficulty (más de 0 y hasta 10). Un ejercicio que no exista en
-            la app se crea solo.
+            la app se crea solo: como diga exerciseDefinitions si el archivo lo trae, o según sus
+            series.
           </Txt>
         </Card>
       </Screen>

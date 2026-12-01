@@ -19,7 +19,15 @@ import {
 
 import { CATALOG, defaultRestSeconds, findInCatalog, normalizeName } from './catalog';
 import type { SetFormatExercise } from './format';
-import type { ParseResult, ParseWarning, ParsedDay, ParsedEntry, ParsedNote, ParsedSet } from './notes-parser';
+import type {
+  ExerciseDefinition,
+  ParseResult,
+  ParseWarning,
+  ParsedDay,
+  ParsedEntry,
+  ParsedNote,
+  ParsedSet,
+} from './notes-parser';
 
 export type ImportStatus = 'new' | 'duplicate';
 export interface PlannedDay {
@@ -41,6 +49,8 @@ export interface ImportPlan {
   /** Ejercicios que `applyImport` crearía (sin repetir, solo de días nuevos). */
   newExercises: string[];
   warnings: ParseWarning[];
+  /** Definiciones que trae el archivo, para crear los ejercicios que falten. */
+  definitions: ExerciseDefinition[];
 }
 export interface ImportSummary {
   workouts: number;
@@ -118,8 +128,21 @@ export function canonicalExercise(entry: ParsedEntry): { name: string; label: st
   return { name: upperFirst(entry.rawName), label };
 }
 
-/** `known`: nombre normalizado -> nombre real de los ejercicios que ya existen (o se van a crear). */
-function resolveExercise(entry: ParsedEntry, known: Map<string, string>): Resolution {
+type Definitions = Map<string, ExerciseDefinition>;
+
+function indexDefinitions(definitions: ExerciseDefinition[] | undefined): Definitions {
+  return new Map((definitions ?? []).map((definition) => [normalizeName(definition.name), definition]));
+}
+
+/**
+ * `known`: nombre normalizado -> nombre real de los ejercicios que ya existen (o se van a crear).
+ * Un ejercicio que no existe se crea como diga su definición; sin definición, según sus series.
+ */
+function resolveExercise(
+  entry: ParsedEntry,
+  known: Map<string, string>,
+  definitions: Definitions,
+): Resolution {
   const label = entry.label ?? null;
   const catalogEntry = findInCatalog(entry.rawName);
   if (catalogEntry) {
@@ -133,6 +156,12 @@ function resolveExercise(entry: ParsedEntry, known: Map<string, string>): Resolu
 
   if (isNamedRun(entry)) {
     return { name: 'Trote', spec: catalogSpec('Trote'), label: entry.rawName };
+  }
+
+  const definition = definitions.get(normalizeName(entry.rawName));
+  if (definition) {
+    const restSeconds = definition.restSeconds ?? defaultRestSeconds(definition.kind);
+    return { name: definition.name, spec: { ...definition, restSeconds }, label };
   }
 
   const name = upperFirst(entry.rawName);
@@ -155,11 +184,12 @@ export async function planImport(db: Db, parsed: ParseResult): Promise<ImportPla
     existing.map(({ name, kind, usesWeight }) => [normalizeName(name), { kind, usesWeight }]),
   );
 
+  const definitions = indexDefinitions(parsed.definitions);
   const newExercises: string[] = [];
   const days: PlannedDay[] = parsed.days.map((day) => {
     const status: ImportStatus = dates.has(day.date) ? 'duplicate' : 'new';
     const exercises = day.entries.map((entry) => {
-      const resolution = resolveExercise(entry, known);
+      const resolution = resolveExercise(entry, known, definitions);
       const key = normalizeName(resolution.name);
       const format = formats.get(key) ?? {
         kind: resolution.spec.kind,
@@ -180,11 +210,13 @@ export async function planImport(db: Db, parsed: ParseResult): Promise<ImportPla
     status: existingNotes.has(`${note.date}\n${note.text}`) ? 'duplicate' : 'new',
   }));
 
-  return { days, notes, newExercises, warnings: parsed.warnings };
+  return { days, notes, newExercises, warnings: parsed.warnings, definitions: parsed.definitions ?? [] };
 }
 
 export async function applyImport(db: Db, plan: ImportPlan): Promise<ImportSummary> {
   const summary: ImportSummary = { workouts: 0, sets: 0, notes: 0, exercisesCreated: [] };
+
+  const definitions = indexDefinitions(plan.definitions);
 
   await db.withTransactionAsync(async () => {
     const known = await knownExercises(db);
@@ -217,7 +249,7 @@ export async function applyImport(db: Db, plan: ImportPlan): Promise<ImportSumma
       summary.workouts += 1;
 
       for (const entry of day.entries) {
-        const resolution = resolveExercise(entry, known);
+        const resolution = resolveExercise(entry, known, definitions);
         const id = await exerciseId(resolution);
         const workoutExerciseId = await addWorkoutExercise(
           db,

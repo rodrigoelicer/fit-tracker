@@ -9,7 +9,15 @@
  */
 import { parseIsoDate, toIsoDate } from './dates';
 import { canonicalExercise } from './notes-import';
-import type { ParseResult, ParsedDay, ParsedEntry, ParsedNote, ParsedSet } from './notes-parser';
+import { normalizeName } from './catalog';
+import type {
+  ExerciseDefinition,
+  ParseResult,
+  ParsedDay,
+  ParsedEntry,
+  ParsedNote,
+  ParsedSet,
+} from './notes-parser';
 
 export interface ImportFileExercise {
   /** Nombre del ejercicio. Si no existe en la app, se crea según lo que traigan sus series. */
@@ -34,6 +42,11 @@ export interface ImportFile {
   app: 'fit-tracker';
   type: 'import';
   version: 1;
+  /**
+   * Cómo crear los ejercicios que todavía no existen en la app. Uno que ya existe no se modifica.
+   * Sin definición, el tipo de un ejercicio nuevo se deduce de sus series.
+   */
+  exerciseDefinitions?: ExerciseDefinition[];
   workouts: ImportFileWorkout[];
   /** Notas sueltas de un día, sin sesión (por ejemplo una lesión). */
   dayNotes?: ParsedNote[];
@@ -59,7 +72,11 @@ export function isImportFileError(error: unknown): error is ImportFileError {
   );
 }
 
-const ROOT_KEYS = ['app', 'type', 'version', 'workouts', 'dayNotes'];
+const ROOT_KEYS = ['app', 'type', 'version', 'exerciseDefinitions', 'workouts', 'dayNotes'];
+const DEFINITION_KEYS = ['name', 'kind', 'category', 'usesWeight', 'usesBand', 'restSeconds'];
+const KINDS = ['strength', 'timed', 'cardio'];
+const CATEGORIES = ['fuerza', 'calistenia', 'cardio'];
+const MAX_REST_SECONDS = 600;
 const WORKOUT_KEYS = ['date', 'title', 'notes', 'exercises'];
 const EXERCISE_KEYS = ['name', 'label', 'difficulty', 'sets'];
 const NOTE_KEYS = ['date', 'text'];
@@ -209,6 +226,38 @@ function readDayNote(value: unknown, where: string, report: Report): ParsedNote 
   return { date: value.date, text: value.text.trim() };
 }
 
+function readDefinition(value: unknown, where: string, report: Report): ExerciseDefinition | null {
+  if (!isRecord(value)) {
+    report(where, 'debe ser un objeto con "name", "kind" y "category"');
+    return null;
+  }
+  const named = isText(value.name) ? `${where} (${value.name.trim()})` : where;
+  checkKeys(value, DEFINITION_KEYS, named, report);
+  const { kind, category, usesWeight, usesBand, restSeconds } = value;
+  const problems = [
+    !isText(value.name) && 'le falta «name», el nombre del ejercicio',
+    !KINDS.includes(kind as string) && `«kind» debe ser uno de: ${KINDS.join(', ')}`,
+    !CATEGORIES.includes(category as string) && `«category» debe ser una de: ${CATEGORIES.join(', ')}`,
+    usesWeight !== undefined && typeof usesWeight !== 'boolean' && '«usesWeight» debe ser true o false',
+    usesBand !== undefined && typeof usesBand !== 'boolean' && '«usesBand» debe ser true o false',
+    restSeconds !== undefined &&
+      !(Number.isInteger(restSeconds) && (restSeconds as number) >= 0 && (restSeconds as number) <= MAX_REST_SECONDS) &&
+      `«restSeconds» debe ser un número entero entre 0 y ${MAX_REST_SECONDS}`,
+  ].filter((problem): problem is string => typeof problem === 'string');
+  problems.forEach((problem) => report(named, problem));
+  if (problems.length > 0 || !isText(value.name)) return null;
+
+  const definition: ExerciseDefinition = {
+    name: value.name.trim(),
+    kind: kind as ExerciseDefinition['kind'],
+    category: category as ExerciseDefinition['category'],
+  };
+  if (usesWeight === true) definition.usesWeight = true;
+  if (usesBand === true) definition.usesBand = true;
+  if (restSeconds !== undefined) definition.restSeconds = restSeconds as number;
+  return definition;
+}
+
 /** Lee y valida el archivo. Lanza `ImportFileError` si no se puede importar tal como está. */
 export function parseImportFile(json: string): ParseResult {
   let data: unknown;
@@ -234,6 +283,24 @@ export function parseImportFile(json: string): ParseResult {
   const problems: string[] = [];
   const report: Report = (where, message) => problems.push(where ? `${where}: ${message}` : message);
   checkKeys(data, ROOT_KEYS, '', report);
+
+  const definitions: ExerciseDefinition[] = [];
+  if (data.exerciseDefinitions !== undefined) {
+    if (!Array.isArray(data.exerciseDefinitions)) {
+      report('', '«exerciseDefinitions» debe ser una lista de ejercicios');
+    } else {
+      const seen = new Set<string>();
+      data.exerciseDefinitions.forEach((value, index) => {
+        const where = `Definición ${index + 1}`;
+        const definition = readDefinition(value, where, report);
+        if (!definition) return;
+        const key = normalizeName(definition.name);
+        if (seen.has(key)) report(`${where} (${definition.name})`, 'el ejercicio está definido dos veces');
+        seen.add(key);
+        definitions.push(definition);
+      });
+    }
+  }
 
   const days: ParsedDay[] = [];
   if (!Array.isArray(data.workouts)) {
@@ -261,7 +328,9 @@ export function parseImportFile(json: string): ParseResult {
   if (days.length === 0 && notes.length === 0) {
     throw new ImportFileError(['El archivo no trae sesiones ni notas.']);
   }
-  return { days, notes, warnings: [] };
+  return definitions.length > 0
+    ? { days, notes, warnings: [], definitions }
+    : { days, notes, warnings: [] };
 }
 
 function orderedSet(set: ParsedSet): ParsedSet {
@@ -278,6 +347,9 @@ export function toImportFile(parsed: ParseResult): ImportFile {
     app: 'fit-tracker',
     type: 'import',
     version: 1,
+    ...(parsed.definitions && parsed.definitions.length > 0
+      ? { exerciseDefinitions: parsed.definitions.map((definition) => ({ ...definition })) }
+      : {}),
     workouts: parsed.days.map((day) => {
       const workout: ImportFileWorkout = { date: day.date, exercises: [] };
       if (day.title) workout.title = day.title;
@@ -324,12 +396,15 @@ export function formatImportFile(file: ImportFile): string {
     );
     return `    {\n${fields.join(',\n')}\n    }`;
   });
-  const sections = [
-    '  "app": "fit-tracker"',
-    '  "type": "import"',
-    '  "version": 1',
-    `  "workouts": [\n${workouts.join(',\n')}\n  ]`,
-  ];
+  const sections = ['  "app": "fit-tracker"', '  "type": "import"', '  "version": 1'];
+  if (file.exerciseDefinitions && file.exerciseDefinitions.length > 0) {
+    const definitions = file.exerciseDefinitions.map(
+      ({ name, kind, category, usesWeight, usesBand, restSeconds }) =>
+        `    ${inline({ name, kind, category, usesWeight, usesBand, restSeconds })}`,
+    );
+    sections.push(`  "exerciseDefinitions": [\n${definitions.join(',\n')}\n  ]`);
+  }
+  sections.push(`  "workouts": [\n${workouts.join(',\n')}\n  ]`);
   if (file.dayNotes && file.dayNotes.length > 0) {
     const notes = file.dayNotes.map((note) => `    ${inline(note)}`);
     sections.push(`  "dayNotes": [\n${notes.join(',\n')}\n  ]`);

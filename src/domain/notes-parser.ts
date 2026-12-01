@@ -3,6 +3,8 @@
  * Es lógica pura: no toca la base de datos. Ver `notes-import.ts` para escribir el resultado.
  */
 
+import type { ExerciseCategory, ExerciseKind } from '@/db/types';
+
 export interface ParsedSet {
   /** En ejercicios con el peso del cuerpo (pull ups, plank) es el peso agregado. */
   weightKg?: number;
@@ -48,10 +50,25 @@ export interface ParseWarning {
   message: string;
 }
 
+/**
+ * Cómo crear un ejercicio que todavía no existe en la app, en vez de deducirlo de sus series.
+ * Solo viene de un archivo JSON.
+ */
+export interface ExerciseDefinition {
+  name: string;
+  kind: ExerciseKind;
+  category: ExerciseCategory;
+  /** El peso es la carga principal (mancuernas, barra, máquina). Por defecto, no. */
+  usesWeight?: boolean;
+  usesBand?: boolean;
+  restSeconds?: number;
+}
+
 export interface ParseResult {
   days: ParsedDay[];
   notes: ParsedNote[];
   warnings: ParseWarning[];
+  definitions?: ExerciseDefinition[];
 }
 
 // ---------------------------------------------------------------------------

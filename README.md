@@ -150,12 +150,18 @@ importa nada y se listan todos los problemas con su ubicación.
   (lista de textos). Puede ir sin ejercicios si tiene `title` o `notes`.
 - **Ejercicio**: `name` y `sets`; opcionales `label`, un texto libre para esa sesión, y
   `difficulty`, la dificultad percibida (más de 0 y hasta 10, admite decimales). Valen los
-  nombres y alias del catálogo ("Triceps" es "Triceps overhead"). Un nombre que no exista se crea,
-  y su tipo sale de lo que traigan sus series.
+  nombres y alias del catálogo ("Triceps" es "Triceps overhead"). Un nombre que no exista se crea.
 - **Serie**: al menos uno de `weightKg` (peso por mancuerna; en ejercicios con el peso del cuerpo,
   como pull ups, es el peso agregado), `reps`, `bandReps` (repeticiones con banda; las dos pueden
   terminar en .5), `durationS` (segundos) y `distanceKm`.
 - **Notas sueltas** (`dayNotes`): `date` y `text`, para días sin sesión.
+- **Definiciones** (`exerciseDefinitions`, opcional, antes de `workouts`): cómo crear los ejercicios
+  que todavía no existen, por ejemplo
+  `{ "name": "Plank", "kind": "timed", "category": "calistenia" }`. `kind` es `strength`, `timed`
+  o `cardio`; `category` es `fuerza`, `calistenia` o `cardio`; opcionales `usesWeight` (el peso es
+  la carga principal: mancuernas, barra, máquina), `usesBand` y `restSeconds`. Un ejercicio que ya
+  existe no se modifica. Sin definición, el tipo se deduce de las series de la primera sesión que
+  lo trae, y puede quedar mal.
 
 Las notas antiguas en texto libre se pasan a este formato con `parseNotes` y `toImportFile`
 (`src/domain/`); la prueba `import-file.test.ts` comprueba que importar ese archivo da lo mismo que

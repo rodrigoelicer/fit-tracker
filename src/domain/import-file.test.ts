@@ -256,3 +256,102 @@ describe('dificultad y medias repeticiones', () => {
     expect(formatImportFile(toImportFile(parseImportFile(text)))).toBe(text);
   });
 });
+
+describe('definiciones de ejercicios', () => {
+  const plankFirstWeighted = (definitions?: unknown) =>
+    file(
+      [
+        {
+          date: '2022-05-03',
+          exercises: [
+            { name: 'Plank', sets: [{ weightKg: 10, reps: 5 }] },
+            { name: 'Bench press', sets: [{ reps: 10 }] },
+            { name: 'Pull ups', sets: [{ weightKg: 10, reps: 8 }] },
+          ],
+        },
+      ],
+      definitions ? { exerciseDefinitions: definitions } : {},
+    );
+
+  it('un ejercicio nuevo se crea como dice su definición y no según sus series', async () => {
+    const guessed = await createMigratedTestDb();
+    await applyImport(guessed, await planImport(guessed, parseImportFile(plankFirstWeighted())));
+    // Sin definición se deduce de la primera sesión: aquí, mal.
+    expect(await findExerciseByName(guessed, 'Plank')).toMatchObject({ kind: 'strength', usesWeight: true });
+    expect(await findExerciseByName(guessed, 'Bench press')).toMatchObject({ category: 'calistenia' });
+
+    const db = await createMigratedTestDb();
+    const plan = await planImport(
+      db,
+      parseImportFile(
+        plankFirstWeighted([
+          { name: 'Plank', kind: 'timed', category: 'calistenia' },
+          { name: 'bench press', kind: 'strength', category: 'fuerza', usesWeight: true, restSeconds: 180 },
+          // Pull ups ya existe (catálogo): su definición no cambia nada.
+          { name: 'Pull ups', kind: 'cardio', category: 'cardio' },
+        ]),
+      ),
+    );
+    expect(plan.newExercises).toEqual(['Plank', 'bench press']);
+    expect(plan.days[0].exercises).toEqual([
+      { kind: 'timed', usesWeight: false },
+      { kind: 'strength', usesWeight: true },
+      { kind: 'strength', usesWeight: false },
+    ]);
+    await applyImport(db, plan);
+
+    expect(await findExerciseByName(db, 'Plank')).toMatchObject({
+      kind: 'timed',
+      category: 'calistenia',
+      usesWeight: false,
+      restSeconds: 120,
+    });
+    expect(await findExerciseByName(db, 'Bench press')).toMatchObject({
+      name: 'bench press',
+      category: 'fuerza',
+      usesWeight: true,
+      restSeconds: 180,
+    });
+    expect(await findExerciseByName(db, 'Pull ups')).toMatchObject({ kind: 'strength', category: 'calistenia' });
+  });
+
+  it('valida las definiciones', () => {
+    expect(
+      problemsOf(
+        plankFirstWeighted([
+          { name: 'Plank', kind: 'tiempo', category: 'calistenia', usesWeight: 'no', restSeconds: 900, extra: 1 },
+          { kind: 'timed', category: 'fuerza' },
+          { name: 'Dips', kind: 'strength', category: 'calistenia' },
+          { name: 'dips', kind: 'strength', category: 'calistenia' },
+        ]),
+      ),
+    ).toEqual([
+      'Definición 1 (Plank): no se reconoce «extra» (se aceptan: name, kind, category, usesWeight, usesBand, restSeconds)',
+      'Definición 1 (Plank): «kind» debe ser uno de: strength, timed, cardio',
+      'Definición 1 (Plank): «usesWeight» debe ser true o false',
+      'Definición 1 (Plank): «restSeconds» debe ser un número entero entre 0 y 600',
+      'Definición 2: le falta «name», el nombre del ejercicio',
+      'Definición 4 (dips): el ejercicio está definido dos veces',
+    ]);
+  });
+
+  it('se escriben una por línea, antes de las sesiones, y se conservan al releer', () => {
+    const text = formatImportFile(
+      toImportFile(
+        parseImportFile(
+          plankFirstWeighted([
+            { name: 'Plank', kind: 'timed', category: 'calistenia' },
+            { name: 'Bench press', kind: 'strength', category: 'fuerza', usesWeight: true },
+          ]),
+        ),
+      ),
+    );
+    expect(text).toContain(
+      '  "exerciseDefinitions": [\n' +
+        '    { "name": "Plank", "kind": "timed", "category": "calistenia" },\n' +
+        '    { "name": "Bench press", "kind": "strength", "category": "fuerza", "usesWeight": true }\n' +
+        '  ],\n  "workouts": [',
+    );
+    expect(formatImportFile(toImportFile(parseImportFile(text)))).toBe(text);
+  });
+});

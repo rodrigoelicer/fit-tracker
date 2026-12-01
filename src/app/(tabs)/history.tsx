@@ -1,59 +1,20 @@
 import { useRouter } from 'expo-router';
-import { SectionList, StyleSheet, View } from 'react-native';
+import { useState } from 'react';
+import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 
 import { DayNoteRow } from '@/components/history/day-note-row';
+import { groupHistory, historyRows, type HistoryYear } from '@/components/history/group-history';
 import { WorkoutCard } from '@/components/history/workout-card';
 import { Button } from '@/components/ui/button';
 import { confirmAsync } from '@/components/ui/dialog';
+import { Icon } from '@/components/ui/icon';
 import { Screen } from '@/components/ui/screen';
 import { Txt } from '@/components/ui/txt';
-import { spacing } from '@/constants/theme';
+import { radius, spacing, touchTarget, useTheme } from '@/constants/theme';
 import { listRecordEvents, type RecordEvent, type RecordMetric } from '@/db/records';
 import { deleteDayNote, listDayNotes, listWorkoutDetails } from '@/db/repo';
 import { useQuery, useWrite } from '@/db/hooks';
-import type { DayNote, WorkoutDetail } from '@/db/types';
-import { formatMonthYear, monthKey } from '@/domain/dates';
-
-type Item =
-  | { type: 'workout'; key: string; date: string; workout: WorkoutDetail }
-  | { type: 'note'; key: string; date: string; note: DayNote };
-
-interface Section {
-  title: string;
-  days: number;
-  data: Item[];
-}
-
-/** Junta sesiones y notas por fecha (más nuevas primero) y las agrupa por mes. */
-function buildSections(workouts: WorkoutDetail[], notes: DayNote[]): Section[] {
-  const items: Item[] = [
-    ...workouts.map((workout): Item => ({
-      type: 'workout',
-      key: `w${workout.id}`,
-      date: workout.date,
-      workout,
-    })),
-    ...notes.map((note): Item => ({ type: 'note', key: `n${note.id}`, date: note.date, note })),
-  ];
-  // Orden estable: a igual fecha, las sesiones quedan antes que las notas.
-  items.sort((a, b) => (a.date === b.date ? 0 : a.date < b.date ? 1 : -1));
-
-  const sections: Section[] = [];
-  const dates = new Set<string>();
-  for (const item of items) {
-    let section = sections[sections.length - 1];
-    if (!section || monthKey(section.data[0].date) !== monthKey(item.date)) {
-      section = { title: formatMonthYear(item.date), days: 0, data: [] };
-      sections.push(section);
-    }
-    section.data.push(item);
-    if (!dates.has(item.date)) {
-      dates.add(item.date);
-      section.days += 1;
-    }
-  }
-  return sections;
-}
+import type { DayNote } from '@/db/types';
 
 /** Récords por sesión y, dentro de cada una, por ejercicio (si hay dos, queda el primero). */
 function groupRecords(events: RecordEvent[]): Map<number, Map<number, RecordMetric>> {
@@ -66,16 +27,51 @@ function groupRecords(events: RecordEvent[]): Map<number, Map<number, RecordMetr
   return byWorkout;
 }
 
+function plural(count: number, one: string, many: string): string {
+  return `${count} ${count === 1 ? one : many}`;
+}
+
+/** Encabezado de un año: se toca para abrir o cerrar sus meses. */
+function YearRow({ group, expanded, onPress }: { group: HistoryYear; expanded: boolean; onPress: () => void }) {
+  const { colors } = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ expanded }}
+      accessibilityLabel={`${group.year}, ${plural(group.workouts, 'workout', 'workouts')}`}
+      onPress={onPress}
+      style={({ pressed }) => [styles.year, { backgroundColor: colors.surface }, pressed && styles.pressed]}>
+      <View style={styles.yearText}>
+        <Txt variant="heading">{group.year}</Txt>
+        <Txt variant="caption" color="textMuted">
+          {`${plural(group.workouts, 'workout', 'workouts')} · ${plural(group.days, 'day', 'days')}`}
+        </Txt>
+      </View>
+      <Icon name={expanded ? 'expand_less' : 'expand_more'} size={24} color="textMuted" />
+    </Pressable>
+  );
+}
+
 export default function HistoryScreen() {
   const router = useRouter();
   const write = useWrite();
+  // Todos los años parten cerrados: con varios años de historial la lista completa es larga.
+  const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
   const { data } = useQuery(async (db) => ({
     workouts: await listWorkoutDetails(db, { finishedOnly: true }),
     notes: await listDayNotes(db),
     records: await listRecordEvents(db),
   }));
 
-  const sections = data ? buildSections(data.workouts, data.notes) : [];
+  const years = data ? groupHistory(data.workouts, data.notes) : [];
+  const rows = historyRows(years, expanded);
+
+  const toggle = (year: string) =>
+    setExpanded((current) => {
+      const next = new Set(current);
+      if (!next.delete(year)) next.add(year);
+      return next;
+    });
   const recordsByWorkout = groupRecords(data?.records ?? []);
 
   const removeNote = async (note: DayNote) => {
@@ -90,7 +86,7 @@ export default function HistoryScreen() {
 
   return (
     <Screen title="History" scroll={false}>
-      {data && sections.length === 0 ? (
+      {data && years.length === 0 ? (
         <View style={styles.empty}>
           <Txt variant="heading" center>
             No workouts yet
@@ -105,37 +101,49 @@ export default function HistoryScreen() {
           />
         </View>
       ) : (
-        <SectionList
-          sections={sections}
-          keyExtractor={(item) => item.key}
-          stickySectionHeadersEnabled={false}
+        <FlatList
+          data={rows}
+          keyExtractor={(row) => row.key}
           contentContainerStyle={styles.list}
-          renderSectionHeader={({ section }) => (
-            <View style={styles.sectionHeader}>
-              <Txt variant="heading">{section.title}</Txt>
-              <Txt variant="caption" color="textMuted">
-                {section.days === 1 ? '1 day' : `${section.days} days`}
-              </Txt>
-            </View>
-          )}
-          renderItem={({ item }) => (
-            <View style={styles.item}>
-              {item.type === 'workout' ? (
-                <WorkoutCard
-                  workout={item.workout}
-                  records={recordsByWorkout.get(item.workout.id)}
-                  onPress={() =>
-                    router.push({
-                      pathname: '/workout/[id]',
-                      params: { id: String(item.workout.id) },
-                    })
-                  }
+          renderItem={({ item: row }) => {
+            if (row.type === 'year') {
+              return (
+                <YearRow
+                  group={row.group}
+                  expanded={row.expanded}
+                  onPress={() => toggle(row.group.year)}
                 />
-              ) : (
-                <DayNoteRow note={item.note} onDelete={() => removeNote(item.note)} />
-              )}
-            </View>
-          )}
+              );
+            }
+            if (row.type === 'month') {
+              return (
+                <View style={styles.monthHeader}>
+                  <Txt variant="bodyStrong">{row.month.title}</Txt>
+                  <Txt variant="caption" color="textMuted">
+                    {plural(row.month.days, 'day', 'days')}
+                  </Txt>
+                </View>
+              );
+            }
+            return (
+              <View style={styles.item}>
+                {row.type === 'workout' ? (
+                  <WorkoutCard
+                    workout={row.workout}
+                    records={recordsByWorkout.get(row.workout.id)}
+                    onPress={() =>
+                      router.push({
+                        pathname: '/workout/[id]',
+                        params: { id: String(row.workout.id) },
+                      })
+                    }
+                  />
+                ) : (
+                  <DayNoteRow note={row.note} onDelete={() => removeNote(row.note)} />
+                )}
+              </View>
+            );
+          }}
         />
       )}
     </Screen>
@@ -144,11 +152,23 @@ export default function HistoryScreen() {
 
 const styles = StyleSheet.create({
   list: { paddingBottom: spacing.xxl * 3 },
-  sectionHeader: {
+  year: {
+    minHeight: touchTarget + spacing.md,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.sm,
+    marginBottom: spacing.sm,
+    borderRadius: radius.md,
+  },
+  yearText: { gap: 2 },
+  pressed: { opacity: 0.7 },
+  monthHeader: {
     flexDirection: 'row',
     alignItems: 'baseline',
     gap: spacing.sm,
-    paddingTop: spacing.lg,
+    paddingTop: spacing.md,
     paddingBottom: spacing.sm,
   },
   item: { marginBottom: spacing.sm },

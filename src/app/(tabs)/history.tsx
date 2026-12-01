@@ -44,7 +44,7 @@ function YearRow({ group, expanded, onPress }: { group: HistoryYear; expanded: b
       <View style={styles.yearText}>
         <Txt variant="heading">{group.year}</Txt>
         <Txt variant="caption" color="textMuted">
-          {`${plural(group.workouts, 'workout', 'workouts')} · ${plural(group.days, 'day', 'days')}`}
+          {plural(group.workouts, 'workout', 'workouts')}
         </Txt>
       </View>
       <Icon name={expanded ? 'expand_less' : 'expand_more'} size={24} color="textMuted" />

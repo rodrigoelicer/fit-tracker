@@ -29,7 +29,8 @@ function dayOf(iso: string): number {
   return Number(iso.slice(8, 10));
 }
 
-function Row({ line }: { line: ComparisonLine }) {
+/** `compare` en false deja solo el valor del mes: no hay mes anterior con qué compararlo. */
+function Row({ line, compare }: { line: ComparisonLine; compare: boolean }) {
   const change = formatChange(line.current, line.previous, line.unit);
   const unit = line.unit === 'días' ? '' : ` ${line.unit}`;
   return (
@@ -42,12 +43,14 @@ function Row({ line }: { line: ComparisonLine }) {
           {formatNumber(line.current)}
           {unit}
         </Txt>
-        <Txt variant="caption" color="textMuted" tabular>
-          {`prev ${formatNumber(line.previous)} · `}
-          <Txt variant="caption" color={CHANGE_COLOR[change.direction]} tabular>
-            {change.text}
+        {compare ? (
+          <Txt variant="caption" color="textMuted" tabular>
+            {`prev ${formatNumber(line.previous)} · `}
+            <Txt variant="caption" color={CHANGE_COLOR[change.direction]} tabular>
+              {change.text}
+            </Txt>
           </Txt>
-        </Txt>
+        ) : null}
       </View>
     </View>
   );
@@ -60,19 +63,27 @@ export function MonthCard({ month, onChangeMonth }: MonthCardProps) {
   const { data: comparison } = useQuery((db) => getMonthComparison(db, shown, today), [shown]);
   const ranges = comparisonRanges(shown, today);
 
-  const subtitle = ranges.partial
-    ? `Up to day ${dayOf(ranges.current.to)}, vs ${monthName(ranges.previous.to)} up to day ${dayOf(ranges.previous.to)}`
-    : `Compared with all of ${monthName(ranges.previous.from)}`;
-  const empty = comparison?.lines.every((l) => l.current === 0 && l.previous === 0) ?? false;
+  // Un mes sin nada no se compara (serían puros ceros), y contra un mes anterior sin nada tampoco.
+  const nothingThisMonth = comparison?.lines.every((l) => l.current === 0) ?? false;
+  const nothingBefore = comparison?.lines.every((l) => l.previous === 0) ?? false;
+  const subtitle = nothingThisMonth
+    ? null
+    : nothingBefore
+      ? `Nothing logged in ${monthName(ranges.previous.from)} to compare with`
+      : ranges.partial
+        ? `Up to day ${dayOf(ranges.current.to)}, vs ${monthName(ranges.previous.to)} up to day ${dayOf(ranges.previous.to)}`
+        : `Compared with all of ${monthName(ranges.previous.from)}`;
 
   return (
     <Card>
       <View style={styles.header}>
         <View style={styles.title}>
           <Txt variant="heading">{formatMonthYear(shown)}</Txt>
-          <Txt variant="caption" color="textSecondary">
-            {subtitle}
-          </Txt>
+          {subtitle ? (
+            <Txt variant="caption" color="textSecondary">
+              {subtitle}
+            </Txt>
+          ) : null}
         </View>
         {onChangeMonth ? (
           <View style={styles.arrows}>
@@ -93,12 +104,12 @@ export function MonthCard({ month, onChangeMonth }: MonthCardProps) {
       {comparison === undefined ? (
         // Misma altura que la tarjeta cargada para que la pantalla no salte.
         <View style={styles.placeholder} />
-      ) : empty ? (
-        <View style={styles.placeholder}>
-          <Txt color="textSecondary">Nothing logged in these months</Txt>
+      ) : nothingThisMonth ? (
+        <View style={styles.empty}>
+          <Txt color="textSecondary">No workouts this month</Txt>
         </View>
       ) : (
-        comparison.lines.map((line) => <Row key={line.key} line={line} />)
+        comparison.lines.map((line) => <Row key={line.key} line={line} compare={!nothingBefore} />)
       )}
     </Card>
   );
@@ -118,4 +129,5 @@ const styles = StyleSheet.create({
   label: { flexShrink: 1 },
   values: { alignItems: 'flex-end' },
   placeholder: { minHeight: touchTarget * PLACEHOLDER_ROWS, justifyContent: 'center' },
+  empty: { minHeight: touchTarget * 2, justifyContent: 'center' },
 });

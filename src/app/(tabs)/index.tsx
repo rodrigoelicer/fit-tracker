@@ -98,13 +98,13 @@ export default function TrainScreen() {
             <Card>
               <Txt variant="heading">Trae tu historial</Txt>
               <Txt color="textSecondary">
-                Pega las notas donde anotabas tus entrenamientos y la app arma tu historial y tus
-                rutinas, con los pesos y repeticiones de la última vez listos para repetir.
+                Importa un archivo con tus entrenamientos anteriores y la app arma tu historial y
+                tus rutinas, con los pesos y repeticiones de la última vez listos para repetir.
               </Txt>
               <Button
-                title="Importar desde mis notas"
-                icon="content_paste"
-                onPress={() => go('/settings/import-notes')}
+                title="Importar desde un archivo"
+                icon="upload_file"
+                onPress={() => go('/settings/import-file')}
               />
             </Card>
           )}

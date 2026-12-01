@@ -1,17 +1,18 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, TextInput, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { notify } from '@/components/ui/dialog';
 import { Screen } from '@/components/ui/screen';
 import { Txt } from '@/components/ui/txt';
-import { fontSize, radius, spacing, useTheme } from '@/constants/theme';
+import { spacing } from '@/constants/theme';
 import { useDb, useWrite } from '@/db/hooks';
 import type { ExerciseKind } from '@/db/types';
-import { formatDayShort, todayIso } from '@/domain/dates';
+import { formatDayShort } from '@/domain/dates';
 import { summarizeSets } from '@/domain/format';
+import { isImportFileError, parseImportFile } from '@/domain/import-file';
 import {
   applyImport,
   planImport,
@@ -19,9 +20,34 @@ import {
   type ImportSummary,
   type PlannedDay,
 } from '@/domain/notes-import';
-import { parseNotes, type ParsedSet } from '@/domain/notes-parser';
+import type { ParsedSet } from '@/domain/notes-parser';
+import { pickTextFile } from '@/services/backup-files';
 
 const PREVIEW_DAYS = 10;
+const MAX_PROBLEMS = 20;
+
+const EXAMPLE = `{
+  "app": "fit-tracker",
+  "type": "import",
+  "version": 1,
+  "workouts": [
+    {
+      "date": "2026-11-27",
+      "exercises": [
+        { "name": "Biceps", "sets": [
+          { "weightKg": 10, "reps": 10 },
+          { "weightKg": 10, "reps": 8 }
+        ] },
+        { "name": "Pull ups", "sets": [
+          { "reps": 9, "bandReps": 1 }
+        ] },
+        { "name": "Trote", "sets": [
+          { "distanceKm": 5, "durationS": 1500 }
+        ] }
+      ]
+    }
+  ]
+}`;
 
 function inferKind(sets: ParsedSet[]): ExerciseKind {
   if (sets.some((set) => set.distanceKm !== undefined)) return 'cardio';
@@ -49,7 +75,7 @@ function PreviewDay({ item }: { item: PlannedDay }) {
       </Txt>
       {day.entries.map((entry, index) => (
         <Txt key={`${entry.line}-${index}`} variant="label">
-          {entry.rawName}
+          {entry.label ? `${entry.rawName} (${entry.label})` : entry.rawName}
           <Txt variant="label" color="textSecondary">
             {`  ${summarizeSets(entry.sets, { kind: inferKind(entry.sets) })}`}
           </Txt>
@@ -59,25 +85,33 @@ function PreviewDay({ item }: { item: PlannedDay }) {
   );
 }
 
-export default function ImportNotesScreen() {
+export default function ImportFileScreen() {
   const router = useRouter();
   const db = useDb();
   const write = useWrite();
-  const { colors } = useTheme();
-  const [step, setStep] = useState<'edit' | 'review' | 'done'>('edit');
-  const [text, setText] = useState('');
+  const [step, setStep] = useState<'pick' | 'review' | 'done'>('pick');
+  const [fileName, setFileName] = useState<string | null>(null);
+  const [problems, setProblems] = useState<string[] | null>(null);
   const [plan, setPlan] = useState<ImportPlan | null>(null);
   const [summary, setSummary] = useState<ImportSummary | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const review = async () => {
+  const pick = async () => {
     setBusy(true);
     try {
-      const next = await planImport(db, parseNotes(text, todayIso()));
-      setPlan(next);
+      const picked = await pickTextFile();
+      if (!picked) return;
+      setFileName(picked.name);
+      setProblems(null);
+      setPlan(await planImport(db, parseImportFile(picked.text)));
       setStep('review');
     } catch (error) {
-      notify('No se pudieron leer las notas', error instanceof Error ? error.message : undefined);
+      if (isImportFileError(error)) {
+        setProblems(error.problems);
+        setStep('pick');
+      } else {
+        notify('No se pudo leer el archivo', error instanceof Error ? error.message : undefined);
+      }
     } finally {
       setBusy(false);
     }
@@ -96,37 +130,52 @@ export default function ImportNotesScreen() {
     }
   };
 
-  if (step === 'edit') {
+  if (step === 'pick') {
     return (
       <Screen
         footer={
           <Button
-            title="Revisar"
+            title={problems ? 'Elegir otro archivo' : 'Elegir archivo'}
+            icon="upload_file"
             size="lg"
             loading={busy}
-            disabled={text.trim().length === 0}
-            onPress={review}
+            onPress={pick}
           />
         }>
+        {problems ? (
+          <Card>
+            <Txt variant="bodyStrong" color="negative">
+              {`${fileName ?? 'El archivo'} tiene ${plural(problems.length, 'problema', 'problemas')}`}
+            </Txt>
+            <Txt color="textSecondary">No se importó nada. Corrige el archivo y vuelve a elegirlo.</Txt>
+            {problems.slice(0, MAX_PROBLEMS).map((problem, index) => (
+              <Txt key={`${index}-${problem}`} variant="label">
+                {problem}
+              </Txt>
+            ))}
+            {problems.length > MAX_PROBLEMS ? (
+              <Txt variant="label" color="textMuted">
+                {`y ${plural(problems.length - MAX_PROBLEMS, 'problema más', 'problemas más')}`}
+              </Txt>
+            ) : null}
+          </Card>
+        ) : null}
         <Txt color="textSecondary">
-          Copia tus notas tal como las llevabas y pégalas aquí: una fecha por día, y debajo cada
-          ejercicio en su línea, por ejemplo «Biceps 10kg x10 x3» o «Pull ups 10 - 9 (+1) - 7
-          (+2)». El (+n) son repeticiones con banda y el peso es por mancuerna. Antes de importar
-          vas a poder revisar qué se entendió.
+          Elige un archivo JSON con tus entrenamientos. Antes de importar vas a ver qué trae. Las
+          fechas que ya tienen una sesión en la app se omiten, así que nada de lo que ya registraste
+          se pierde ni se duplica.
         </Txt>
-        <TextInput
-          value={text}
-          onChangeText={setText}
-          multiline
-          textAlignVertical="top"
-          autoCorrect={false}
-          placeholder="Pega aquí tus notas"
-          placeholderTextColor={colors.textMuted}
-          style={[
-            styles.input,
-            { color: colors.text, backgroundColor: colors.surface, borderColor: colors.border },
-          ]}
-        />
+        <Card>
+          <Txt variant="bodyStrong">Formato del archivo</Txt>
+          <Txt variant="caption" style={styles.code}>
+            {EXAMPLE}
+          </Txt>
+          <Txt variant="caption" color="textSecondary">
+            El peso (weightKg) es por mancuerna, bandReps son las repeticiones con banda,
+            durationS va en segundos y distanceKm en kilómetros. Un ejercicio que no exista en la
+            app se crea solo.
+          </Txt>
+        </Card>
       </Screen>
     );
   }
@@ -136,6 +185,10 @@ export default function ImportNotesScreen() {
     const existing = plan.days.length - newDays.length;
     const newNotes = plan.notes.filter((item) => item.status === 'new').length;
     const dates = plan.days.map((item) => item.day.date).sort();
+    const sets = newDays.reduce(
+      (total, item) => total + item.day.entries.reduce((sum, entry) => sum + entry.sets.length, 0),
+      0,
+    );
     const preview = newDays.slice(0, PREVIEW_DAYS);
 
     return (
@@ -150,16 +203,21 @@ export default function ImportNotesScreen() {
               onPress={runImport}
             />
             <Button
-              title="Volver a editar"
+              title="Elegir otro archivo"
               variant="ghost"
               disabled={busy}
-              onPress={() => setStep('edit')}
+              onPress={() => setStep('pick')}
             />
           </View>
         }>
         <Card>
-          <Txt variant="heading">Esto es lo que se entendió</Txt>
-          <Txt>{`${plural(newDays.length, 'día nuevo', 'días nuevos')}`}</Txt>
+          <Txt variant="heading">Esto trae el archivo</Txt>
+          {fileName ? (
+            <Txt variant="caption" color="textMuted">
+              {fileName}
+            </Txt>
+          ) : null}
+          <Txt>{`${plural(newDays.length, 'día nuevo', 'días nuevos')}, ${plural(sets, 'serie', 'series')}`}</Txt>
           {existing > 0 ? (
             <Txt color="textSecondary">
               {`${plural(existing, 'día ya existe', 'días ya existen')} en la app y se omiten`}
@@ -182,27 +240,11 @@ export default function ImportNotesScreen() {
           ) : null}
         </Card>
 
-        {plan.warnings.length > 0 ? (
-          <Card>
-            <Txt variant="bodyStrong" color="negative">
-              {plural(plan.warnings.length, 'aviso', 'avisos')}
-            </Txt>
-            {plan.warnings.map((warning, index) => (
-              <View key={`${warning.lineNumber}-${index}`} style={styles.warning}>
-                <Txt variant="label">{`Línea ${warning.lineNumber}: ${warning.line}`}</Txt>
-                <Txt variant="caption" color="textSecondary">
-                  {warning.message}
-                </Txt>
-              </View>
-            ))}
-          </Card>
-        ) : null}
-
         {preview.length > 0 ? (
           <>
             <Txt variant="heading">Vista previa</Txt>
-            {preview.map((item) => (
-              <PreviewDay key={`${item.day.date}-${item.day.entries[0]?.line ?? ''}`} item={item} />
+            {preview.map((item, index) => (
+              <PreviewDay key={`${item.day.date}-${index}`} item={item} />
             ))}
             {newDays.length > preview.length ? (
               <Txt variant="label" color="textMuted" center>
@@ -240,13 +282,6 @@ export default function ImportNotesScreen() {
 }
 
 const styles = StyleSheet.create({
-  input: {
-    minHeight: 260,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: radius.md,
-    padding: spacing.md,
-    fontSize: fontSize.body,
-  },
+  code: { fontFamily: 'monospace' },
   footerButtons: { gap: spacing.xs },
-  warning: { gap: 2 },
 });

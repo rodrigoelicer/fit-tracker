@@ -1,6 +1,7 @@
 /**
- * Importa a la base de datos lo que leyó `parseNotes`. Primero se arma un plan (solo lectura)
- * para mostrarlo al usuario y después se aplica en una sola transacción.
+ * Importa a la base de datos lo que leyó `parseImportFile` (un archivo JSON) o `parseNotes` (las
+ * notas en texto libre). Primero se arma un plan (solo lectura) para mostrarlo al usuario y
+ * después se aplica en una sola transacción.
  */
 import type { Db } from '@/db/database';
 import {
@@ -86,27 +87,46 @@ function inferSpec(name: string, sets: ParsedSet[]): NewExercise {
   return { name, kind: 'cardio', category: 'cardio', usesWeight: false, usesBand: false, restSeconds: defaultRestSeconds('cardio') };
 }
 
+/**
+ * En las notas, una línea que solo trae distancias y no es un ejercicio conocido es un trote con
+ * nombre propio ("Cerro 6km"). En un archivo JSON el nombre se respeta tal cual.
+ */
+function isNamedRun(entry: ParsedEntry): boolean {
+  return (
+    entry.label === undefined &&
+    entry.sets.length > 0 &&
+    entry.sets.every((s) => s.distanceKm !== undefined && s.reps === undefined && s.weightKg === undefined)
+  );
+}
+
+/** Nombre y etiqueta con que queda una entrada, sin mirar qué ejercicios hay en la base. */
+export function canonicalExercise(entry: ParsedEntry): { name: string; label: string | null } {
+  const label = entry.label ?? null;
+  const catalogEntry = findInCatalog(entry.rawName);
+  if (catalogEntry) return { name: catalogEntry.name, label };
+  if (isNamedRun(entry)) return { name: 'Trote', label: entry.rawName };
+  return { name: upperFirst(entry.rawName), label };
+}
+
 /** `known`: nombre normalizado -> nombre real de los ejercicios que ya existen (o se van a crear). */
 function resolveExercise(entry: ParsedEntry, known: Map<string, string>): Resolution {
+  const label = entry.label ?? null;
   const catalogEntry = findInCatalog(entry.rawName);
   if (catalogEntry) {
-    return { name: catalogEntry.name, spec: catalogSpec(catalogEntry.name), label: null };
+    return { name: catalogEntry.name, spec: catalogSpec(catalogEntry.name), label };
   }
 
   const existing = known.get(normalizeName(entry.rawName));
   if (existing) {
-    return { name: existing, spec: { name: existing, kind: 'strength', category: 'fuerza' }, label: null };
+    return { name: existing, spec: { name: existing, kind: 'strength', category: 'fuerza' }, label };
   }
 
-  const onlyDistance =
-    entry.sets.length > 0 &&
-    entry.sets.every((s) => s.distanceKm !== undefined && s.reps === undefined && s.weightKg === undefined);
-  if (onlyDistance) {
+  if (isNamedRun(entry)) {
     return { name: 'Trote', spec: catalogSpec('Trote'), label: entry.rawName };
   }
 
   const name = upperFirst(entry.rawName);
-  return { name, spec: inferSpec(name, entry.sets), label: null };
+  return { name, spec: inferSpec(name, entry.sets), label };
 }
 
 async function knownExercises(db: Db): Promise<Map<string, string>> {

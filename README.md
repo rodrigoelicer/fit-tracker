@@ -110,12 +110,56 @@ npm run web         # versión web, solo para revisar pantallas en el navegador
   Progreso.
 - `src/db/`: esquema, acceso a datos, sesión en curso, estadísticas y respaldo. Depende solo de la
   interfaz `Db` (`database.ts`), por eso se prueba en Node con `node:sqlite`.
-- `src/domain/`: lógica sin base de datos: catálogo de ejercicios, lector de las notas en texto
-  libre, fechas y formato.
+- `src/domain/`: lógica sin pantallas: catálogo de ejercicios, archivo de importación, lector de
+  las notas en texto libre, fechas y formato.
 - `src/services/`: lo que toca el teléfono: temporizador con notificación y archivos de respaldo.
 - `src/components/`: componentes compartidos (`ui/`) y los de cada pantalla.
 
 ## Datos
 
-Todo queda en el teléfono. Desde Ajustes se puede exportar un respaldo en JSON (por ejemplo a
-Drive) y restaurarlo. Desde ahí también se importa el historial pegando las notas antiguas.
+Todo queda en el teléfono. Desde Ajustes se puede exportar un respaldo en JSON, restaurarlo, e
+importar entrenamientos desde un archivo.
+
+### Importar entrenamientos desde un archivo
+
+Ajustes → Importar desde un archivo. Antes de guardar muestra qué trae el archivo, y omite las
+fechas que ya tienen una sesión en la app. El archivo se valida completo: si algo no calza no se
+importa nada y se listan todos los problemas con su ubicación.
+
+```json
+{
+  "app": "fit-tracker",
+  "type": "import",
+  "version": 1,
+  "workouts": [
+    {
+      "date": "2026-11-27",
+      "exercises": [
+        { "name": "Biceps", "sets": [{ "weightKg": 10, "reps": 10 }, { "weightKg": 10, "reps": 8 }] },
+        { "name": "Pull ups", "sets": [{ "reps": 9, "bandReps": 1 }] },
+        { "name": "Trote", "label": "cerro", "sets": [{ "distanceKm": 5, "durationS": 1500 }] }
+      ]
+    },
+    { "date": "2026-08-30", "title": "Gym - legs", "exercises": [] }
+  ],
+  "dayNotes": [{ "date": "2026-08-10", "text": "Sore knee" }]
+}
+```
+
+- **Sesión** (`workouts`): `date` en formato AAAA-MM-DD y `exercises`; opcionales `title` y `notes`
+  (lista de textos). Puede ir sin ejercicios si tiene `title` o `notes`.
+- **Ejercicio**: `name` y `sets`; opcional `label`, un texto libre para esa sesión. Valen los
+  nombres y alias del catálogo ("Triceps" es "Triceps overhead"). Un nombre que no exista se crea,
+  y su tipo sale de lo que traigan sus series.
+- **Serie**: al menos uno de `weightKg` (peso por mancuerna), `reps`, `bandReps` (repeticiones con
+  banda), `durationS` (segundos) y `distanceKm`.
+- **Notas sueltas** (`dayNotes`): `date` y `text`, para días sin sesión.
+
+Las notas antiguas en texto libre se pasan a este formato con `parseNotes` y `toImportFile`
+(`src/domain/`); la prueba `import-file.test.ts` comprueba que importar ese archivo da lo mismo que
+importar las notas.
+
+### Respaldo
+
+El respaldo es otra cosa: una copia completa de la base, que al restaurarse reemplaza todo lo que
+hay en la app. Sirve para cambiar de teléfono o reinstalar.

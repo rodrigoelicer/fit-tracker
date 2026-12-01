@@ -110,6 +110,11 @@ export function parseBackup(json: string): BackupFile {
     throw new Error('El archivo no se pudo leer: no es un JSON válido.');
   }
   if (!isRecord(data) || data.app !== 'fit-tracker') throw new Error(INVALID);
+  if (data.type === 'import') {
+    throw new Error(
+      'Este archivo es para importar entrenamientos, no un respaldo. Se usa desde Ajustes → Importar desde un archivo.',
+    );
+  }
   if (data.version !== 1) {
     throw new Error('Este respaldo es de una versión de la app que no se puede restaurar aquí.');
   }

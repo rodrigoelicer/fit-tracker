@@ -96,12 +96,12 @@ export default function HistoryScreen() {
             Todavía no hay sesiones
           </Txt>
           <Txt color="textSecondary" center>
-            Termina una sesión o trae tu historial desde tus notas.
+            Termina una sesión o trae tu historial desde un archivo.
           </Txt>
           <Button
-            title="Importar desde mis notas"
-            icon="content_paste"
-            onPress={() => router.push('/settings/import-notes')}
+            title="Importar desde un archivo"
+            icon="upload_file"
+            onPress={() => router.push('/settings/import-file')}
           />
         </View>
       ) : (

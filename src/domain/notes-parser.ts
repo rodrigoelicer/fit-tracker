@@ -17,6 +17,11 @@ export interface ParsedEntry {
   sets: ParsedSet[];
   /** Línea original (con espacios normalizados). */
   line: string;
+  /**
+   * Solo en entradas que vienen de un archivo JSON (ver `import-file.ts`), aunque sea null: el
+   * nombre se respeta tal cual y esta es la etiqueta del ejercicio en esa sesión.
+   */
+  label?: string | null;
 }
 
 export interface ParsedDay {

@@ -83,10 +83,10 @@ export default function SettingsScreen() {
     <Screen>
       <Card>
         <SettingsRow
-          icon="content_paste"
-          title="Importar desde mis notas"
-          description="Trae tu historial pegando el texto de tus notas."
-          onPress={() => router.push('/settings/import-notes')}
+          icon="upload_file"
+          title="Importar desde un archivo"
+          description="Trae tu historial desde un archivo JSON. Lo que ya está en la app no se toca."
+          onPress={() => router.push('/settings/import-file')}
         />
       </Card>
       <Card>

@@ -40,7 +40,7 @@ export default function RootLayout() {
           <Stack.Screen name="workout/[id]" options={{ title: 'Sesión' }} />
           <Stack.Screen name="exercise/[id]" options={{ title: 'Ejercicio' }} />
           <Stack.Screen name="settings/index" options={{ title: 'Ajustes' }} />
-          <Stack.Screen name="settings/import-notes" options={{ title: 'Importar notas' }} />
+          <Stack.Screen name="settings/import-file" options={{ title: 'Importar archivo' }} />
         </Stack>
       </SQLiteProvider>
       <StatusBar style="auto" />

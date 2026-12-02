@@ -28,15 +28,31 @@ export function filterByRange<T>(
 }
 
 /**
- * El periodo con que se abre el gráfico: 3 meses. Si ahí no hay al menos dos sesiones (lo mínimo
- * para dibujar algo), el periodo más corto que sí las tenga, para no abrir un gráfico vacío en un
- * ejercicio que no se hace hace tiempo.
+ * El periodo con que se abre el gráfico: 3 meses. Si ahí no hay ninguna sesión, el periodo más
+ * corto que tenga alguna, para no abrir un gráfico vacío en un ejercicio que no se hace hace tiempo.
  */
 export function defaultRange(dates: readonly string[], today: string): ChartRange {
   for (const { key } of CHART_RANGES) {
-    if (filterByRange(dates, (date) => date, key, today).length >= 2) return key;
+    if (filterByRange(dates, (date) => date, key, today).length >= 1) return key;
   }
   return '3m';
+}
+
+/**
+ * El tramo de tiempo que abarca el eje del gráfico. Con 3 meses o 1 año es la ventana completa
+ * hasta hoy, haya o no sesiones en sus extremos; con "all" va de la primera sesión a la última.
+ * `dates` son las fechas que se van a dibujar, en orden.
+ */
+export function rangeDomain(
+  range: ChartRange,
+  dates: readonly string[],
+  today: string,
+): { from: string; to: string } {
+  const first = dates[0] ?? today;
+  const last = dates[dates.length - 1] ?? today;
+  const start = rangeStart(range, today);
+  if (start === null) return { from: first, to: last };
+  return { from: start, to: last > today ? last : today };
 }
 
 /** "the last 3 months", para los avisos de un periodo sin datos suficientes. */

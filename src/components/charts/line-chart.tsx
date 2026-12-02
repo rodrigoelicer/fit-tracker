@@ -2,8 +2,8 @@ import { Circle, G, Line, Path, Text as SvgText } from 'react-native-svg';
 
 import { fontSize, useTheme } from '@/constants/theme';
 import { axisGutter, ChartSurface } from './chart-surface';
-import { MONTH_AXIS_HEIGHT, MonthAxis } from './month-axis';
-import { dayNumber, linearScale, monthTicks, nearestIndex, niceTicks } from './scale';
+import { TIME_AXIS_HEIGHT, TimeAxis } from './time-axis';
+import { dayNumber, linearScale, nearestIndex, niceTicks, timeTicks } from './scale';
 
 export interface LinePoint {
   /** 'YYYY-MM-DD'. El eje X es de tiempo real: los huecos sin entrenar se ven. */
@@ -13,6 +13,9 @@ export interface LinePoint {
 
 export interface LineChartProps {
   points: readonly LinePoint[];
+  /** Primer y último día del eje X ('YYYY-MM-DD'): el periodo completo, haya o no sesiones. */
+  from: string;
+  to: string;
   selectedIndex: number;
   onSelect: (index: number) => void;
   /** Texto de las marcas del eje Y, con su unidad. */
@@ -22,18 +25,28 @@ export interface LineChartProps {
   height?: number;
 }
 
-const PAD = { top: 12, right: 14, bottom: MONTH_AXIS_HEIGHT };
+const PAD = { top: 12, right: 14, bottom: TIME_AXIS_HEIGHT };
+/** Separación mínima entre dos marcas del eje X. */
+const TICK_GAP = 44;
 
-export function LineChart({ points, selectedIndex, onSelect, formatY, color, height = 216 }: LineChartProps) {
+export function LineChart({
+  points,
+  from,
+  to,
+  selectedIndex,
+  onSelect,
+  formatY,
+  color,
+  height = 216,
+}: LineChartProps) {
   const { colors } = useTheme();
   const values = points.map((p) => p.value);
   const { ticks, min, max } = niceTicks(Math.min(...values), Math.max(...values));
   const gutter = axisGutter(ticks.map(formatY));
   const plotBottom = height - PAD.bottom;
-  const positions = (width: number) => {
-    const days = points.map((p) => dayNumber(p.date));
-    return days.map(linearScale(days[0], days[days.length - 1], gutter + 6, width - PAD.right));
-  };
+  const left = gutter + 6;
+  const scaleX = (width: number) => linearScale(dayNumber(from), dayNumber(to), left, width - PAD.right);
+  const positions = (width: number) => points.map((p) => dayNumber(p.date)).map(scaleX(width));
 
   return (
     <ChartSurface
@@ -46,7 +59,7 @@ export function LineChart({ points, selectedIndex, onSelect, formatY, color, hei
         const xs = positions(width);
         const y = linearScale(min, max, plotBottom, PAD.top);
         const path = points.map((p, i) => `${i === 0 ? 'M' : 'L'}${xs[i]},${y(p.value)}`).join(' ');
-        const labels = monthTicks(points.map((p) => p.date), xs, 36);
+        const labels = timeTicks(from, to, width - PAD.right - left, TICK_GAP);
         const selected = points[selectedIndex];
 
         return (
@@ -71,7 +84,7 @@ export function LineChart({ points, selectedIndex, onSelect, formatY, color, hei
                 </SvgText>
               </G>
             ))}
-            <MonthAxis ticks={labels} xs={xs} width={width} height={height} />
+            <TimeAxis ticks={labels} x={scaleX(width)} width={width} height={height} />
             {selected ? (
               <Line
                 x1={xs[selectedIndex]}

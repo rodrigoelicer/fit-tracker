@@ -3,8 +3,8 @@ import { G, Line, Path, Text as SvgText } from 'react-native-svg';
 import { fontSize, useTheme } from '@/constants/theme';
 
 import { axisGutter, ChartSurface } from './chart-surface';
-import { MONTH_AXIS_HEIGHT, MonthAxis } from './month-axis';
-import { linearScale, monthTicks, nearestIndex, niceTicks } from './scale';
+import { TIME_AXIS_HEIGHT, TimeAxis } from './time-axis';
+import { BAR_MAX, barWidthFor, dayNumber, linearScale, nearestIndex, niceTicks, timeTicks } from './scale';
 
 export interface BarSegment {
   value: number;
@@ -22,14 +22,21 @@ export interface Bar {
 
 export interface BarChartProps {
   bars: readonly Bar[];
+  /** Primer y último día del eje X ('YYYY-MM-DD'): el periodo completo, haya o no sesiones. */
+  from: string;
+  to: string;
   selectedIndex: number;
   onSelect: (index: number) => void;
   formatY: (value: number) => string;
   height?: number;
 }
 
-const PAD = { top: 12, right: 8, bottom: MONTH_AXIS_HEIGHT };
+const PAD = { top: 12, right: 8, bottom: TIME_AXIS_HEIGHT };
 const RADIUS = 4;
+/** Separación mínima entre dos marcas del eje X. */
+const TICK_GAP = 44;
+/** Margen a cada lado del eje, para que una barra en el primer o el último día no se salga. */
+const INSET = BAR_MAX / 2;
 
 /** Rectángulo con las dos esquinas de arriba redondeadas (o sin redondeo si no es el segmento superior). */
 export function barPath(x: number, y: number, w: number, h: number, round: boolean): string {
@@ -41,18 +48,26 @@ export function barPath(x: number, y: number, w: number, h: number, round: boole
   );
 }
 
-export function BarChart({ bars, selectedIndex, onSelect, formatY, height = 216 }: BarChartProps) {
+export function BarChart({
+  bars,
+  from,
+  to,
+  selectedIndex,
+  onSelect,
+  formatY,
+  height = 216,
+}: BarChartProps) {
   const { colors } = useTheme();
   const totals = bars.map((bar) => bar.segments.reduce((sum, s) => sum + s.value, 0));
   const { ticks, max } = niceTicks(0, Math.max(...totals), 3, true);
   const gutter = axisGutter(ticks.map(formatY));
   const plotBottom = height - PAD.bottom;
 
-  const slotWidth = (width: number) => (width - PAD.right - gutter) / bars.length;
-  const centers = (width: number) => {
-    const slot = slotWidth(width);
-    return bars.map((_, i) => gutter + slot * (i + 0.5));
-  };
+  // El eje X es de tiempo real: cada barra va en su fecha, y los tramos sin entrenar quedan vacíos.
+  const left = gutter + INSET;
+  const right = (width: number) => width - PAD.right - INSET;
+  const scaleX = (width: number) => linearScale(dayNumber(from), dayNumber(to), left, right(width));
+  const centers = (width: number) => bars.map((bar) => dayNumber(bar.date)).map(scaleX(width));
 
   return (
     <ChartSurface
@@ -63,10 +78,9 @@ export function BarChart({ bars, selectedIndex, onSelect, formatY, height = 216 
       }}>
       {(width) => {
         const xs = centers(width);
-        const slot = slotWidth(width);
-        const barWidth = Math.max(2, Math.min(slot * 0.7, 32));
+        const barWidth = barWidthFor(xs);
         const y = linearScale(0, max, plotBottom, PAD.top);
-        const labels = monthTicks(bars.map((b) => b.date), xs, 36);
+        const labels = timeTicks(from, to, right(width) - left, TICK_GAP);
 
         return (
           <G>
@@ -113,7 +127,7 @@ export function BarChart({ bars, selectedIndex, onSelect, formatY, height = 216 
                 </G>
               );
             })}
-            <MonthAxis ticks={labels} xs={xs} width={width} height={height} />
+            <TimeAxis ticks={labels} x={scaleX(width)} width={width} height={height} />
           </G>
         );
       }}

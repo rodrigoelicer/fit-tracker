@@ -8,6 +8,7 @@ import {
   CHART_RANGES,
   defaultRange,
   filterByRange,
+  rangeDomain,
   rangePhrase,
   type ChartRange,
 } from '@/components/stats/chart-range';
@@ -124,6 +125,7 @@ export default function ExerciseScreen() {
   const today = todayIso();
   const range = rangeKey ?? defaultRange(metric.items.map((item) => item.point.date), today);
   const items = filterByRange(metric.items, (item) => item.point.date, range, today);
+  const domain = rangeDomain(range, items.map((item) => item.point.date), today);
   const found = items.findIndex((item) => item.point.workoutId === selectedWorkoutId);
   const selectedIndex = found >= 0 ? found : items.length - 1;
   const selected = items[selectedIndex];
@@ -161,7 +163,7 @@ export default function ExerciseScreen() {
           </Txt>
         )}
 
-        {metric.items.length >= 2 ? (
+        {metric.items.length >= 1 ? (
           <View style={styles.ranges}>
             {CHART_RANGES.map((option) => {
               const active = option.key === range;
@@ -186,9 +188,11 @@ export default function ExerciseScreen() {
           </View>
         ) : null}
 
-        {items.length >= 2 ? (
+        {items.length >= 1 ? (
           metric.kind === 'line' ? (
             <LineChart
+              from={domain.from}
+              to={domain.to}
               points={items.map((i) => ({ date: i.point.date, value: i.value }))}
               selectedIndex={selectedIndex}
               onSelect={select}
@@ -197,6 +201,8 @@ export default function ExerciseScreen() {
             />
           ) : (
             <BarChart
+              from={domain.from}
+              to={domain.to}
               bars={items.map((i) => ({
                 date: i.point.date,
                 segments: metric.key === 'reps'
@@ -210,11 +216,9 @@ export default function ExerciseScreen() {
           )
         ) : (
           <Txt color="textSecondary">
-            {metric.items.length < 2
-              ? 'Not enough workouts for a chart yet'
-              : items.length === 0
-                ? `No workouts in ${rangePhrase(range)}`
-                : `Only one workout in ${rangePhrase(range)}`}
+            {metric.items.length === 0
+              ? 'No workouts to chart yet'
+              : `No workouts in ${rangePhrase(range)}`}
           </Txt>
         )}
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { defaultRange, filterByRange, rangeStart } from './chart-range';
+import { defaultRange, filterByRange, rangeDomain, rangeStart } from './chart-range';
 
 const today = '2026-12-01';
 const same = (date: string) => date;
@@ -41,18 +41,37 @@ describe('filterByRange', () => {
 });
 
 describe('defaultRange', () => {
-  it('abre en 3 meses cuando ahí hay al menos dos sesiones', () => {
-    expect(defaultRange(['2021-03-04', '2026-10-01', '2026-11-26'], today)).toBe('3m');
+  it('abre en 3 meses cuando ahí hay alguna sesión', () => {
+    expect(defaultRange(['2021-03-04', '2026-11-26'], today)).toBe('3m');
   });
 
-  it('pasa al periodo más corto que tenga dos sesiones', () => {
-    expect(defaultRange(['2026-02-01', '2026-06-01', '2026-11-26'], today)).toBe('1y');
+  it('si no, pasa al periodo más corto que tenga alguna', () => {
+    expect(defaultRange(['2021-03-04', '2026-02-01', '2026-06-01'], today)).toBe('1y');
     expect(defaultRange(['2021-03-04', '2022-03-04'], today)).toBe('all');
-    expect(defaultRange(['2021-03-04', '2026-11-26'], today)).toBe('all');
   });
 
-  it('queda en 3 meses si no hay dos sesiones en ningún periodo', () => {
+  it('queda en 3 meses si no hay ninguna sesión', () => {
     expect(defaultRange([], today)).toBe('3m');
-    expect(defaultRange(['2022-03-04'], today)).toBe('3m');
   });
 });
+
+describe('rangeDomain', () => {
+  const dates = ['2026-10-03', '2026-11-26'];
+
+  it('con 3 meses o 1 año abarca la ventana completa hasta hoy', () => {
+    expect(rangeDomain('3m', dates, today)).toEqual({ from: '2026-09-01', to: '2026-12-01' });
+    expect(rangeDomain('1y', dates, today)).toEqual({ from: '2025-12-01', to: '2026-12-01' });
+  });
+
+  it('con "all" va de la primera sesión a la última', () => {
+    expect(rangeDomain('all', ['2021-08-08', '2022-03-04'], today)).toEqual({
+      from: '2021-08-08',
+      to: '2022-03-04',
+    });
+  });
+
+  it('una sesión con fecha posterior a hoy sigue quedando dentro', () => {
+    expect(rangeDomain('3m', ['2026-12-05'], today).to).toBe('2026-12-05');
+  });
+});
+

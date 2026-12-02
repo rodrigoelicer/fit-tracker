@@ -68,39 +68,64 @@ export function nearestIndex(xs: readonly number[], x: number): number {
   return best;
 }
 
-export interface MonthTick {
-  index: number;
-  /** Mes en 'YYYY-MM'. */
-  month: string;
-  /** Es la primera etiqueta que se muestra de su año: debajo va el año. */
+export interface TimeTick {
+  /** Día que marca ('YYYY-MM-DD'): el primero de un mes o, si no cabe ninguno, el inicio del eje. */
+  date: string;
+  /** Con marcas cada uno o más años la etiqueta es el año; si no, el mes. */
+  yearly: boolean;
+  /** En marcas de mes: es la primera de su año, y debajo va el año. */
   showYear: boolean;
 }
 
+/** Cada cuántos meses puede ir una marca, de más a menos detalle. */
+const TICK_STEPS = [1, 2, 3, 6, 12, 24, 60, 120];
+const DAYS_PER_MONTH = 30.44;
+
 /**
- * Etiquetas del eje X: una por mes, en la primera sesión de ese mes, descartando las que quedarían
- * a menos de `minGap` píxeles de otra para que nunca se encimen. El comienzo de cada año tiene
- * prioridad sobre los demás meses (y los años recientes sobre los antiguos), para que el año no se
- * quede sin etiqueta. La primera etiqueta de cada año queda marcada para escribir el año debajo.
+ * Marcas del eje X para el periodo `from`–`to`, a intervalos regulares del calendario y no donde
+ * haya sesiones: así un tramo sin entrenar también tiene sus marcas. Se usa el intervalo más fino
+ * (1, 2, 3 o 6 meses, 1 año o más) que deje al menos `minGap` píxeles entre marcas, sobre un eje
+ * de `plotWidth` píxeles.
  */
-export function monthTicks(dates: readonly string[], xs: readonly number[], minGap: number): MonthTick[] {
-  const months: { index: number; month: string }[] = [];
-  for (let i = 0; i < dates.length; i += 1) {
-    const month = dates[i].slice(0, 7);
-    if (months.length === 0 || months[months.length - 1].month !== month) months.push({ index: i, month });
+export function timeTicks(from: string, to: string, plotWidth: number, minGap: number): TimeTick[] {
+  const span = Math.max(1, dayNumber(to) - dayNumber(from));
+  const pixelsPerMonth = (plotWidth / span) * DAYS_PER_MONTH;
+  const step =
+    TICK_STEPS.find((months) => months * pixelsPerMonth >= minGap) ?? TICK_STEPS[TICK_STEPS.length - 1];
+  const yearly = step >= 12;
+
+  const dates: string[] = [];
+  const last = Number(to.slice(0, 4)) * 12 + Number(to.slice(5, 7)) - 1;
+  for (let index = Number(from.slice(0, 4)) * 12 + Number(from.slice(5, 7)) - 1; index <= last; index += 1) {
+    if (index % step !== 0) continue;
+    const year = String(Math.floor(index / 12)).padStart(4, '0');
+    const date = `${year}-${String((index % 12) + 1).padStart(2, '0')}-01`;
+    if (date >= from.slice(0, 10) && date <= to.slice(0, 10)) dates.push(date);
   }
-  const yearOf = (item: { month: string }) => item.month.slice(0, 4);
-  const startsYear = (item: { month: string }, i: number) => i === 0 || yearOf(months[i - 1]) !== yearOf(item);
+  // Un periodo corto puede no contener ningún comienzo de mes: se marca su inicio.
+  if (dates.length === 0) return [{ date: from.slice(0, 10), yearly: false, showYear: true }];
 
-  const kept: { index: number; month: string }[] = [];
-  const keepIfFits = (item: { index: number; month: string }) => {
-    if (kept.every((other) => Math.abs(xs[other.index] - xs[item.index]) >= minGap)) kept.push(item);
-  };
-  months.filter(startsYear).reverse().forEach(keepIfFits);
-  months.filter((item, i) => !startsYear(item, i)).forEach(keepIfFits);
-  kept.sort((a, b) => a.index - b.index);
-
-  return kept.map((item, i) => ({
-    ...item,
-    showYear: i === 0 || yearOf(kept[i - 1]) !== yearOf(item),
+  return dates.map((date, i) => ({
+    date,
+    yearly,
+    showYear: !yearly && (i === 0 || dates[i - 1].slice(0, 4) !== date.slice(0, 4)),
   }));
+}
+
+export const BAR_MAX = 24;
+const BAR_MIN = 2;
+
+/**
+ * Ancho de las barras: el que cabe entre las dos sesiones más cercanas, dentro de un mínimo y un
+ * máximo. En un periodo largo las sesiones de días seguidos quedan a menos del mínimo y sus barras
+ * se tocan; lo que se ve entonces es la silueta de cada temporada.
+ */
+export function barWidthFor(xs: readonly number[]): number {
+  let closest = Infinity;
+  for (let i = 1; i < xs.length; i += 1) {
+    const gap = Math.abs(xs[i] - xs[i - 1]);
+    // Dos sesiones el mismo día caen en el mismo punto: no cuentan.
+    if (gap > 0.01) closest = Math.min(closest, gap);
+  }
+  return Math.max(BAR_MIN, Math.min(closest * 0.7, BAR_MAX));
 }

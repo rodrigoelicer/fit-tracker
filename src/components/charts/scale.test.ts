@@ -43,6 +43,37 @@ describe('helpers', () => {
     const ticks = monthTicks(['2026-08-30', '2026-09-01', '2026-09-10', '2026-10-01'], [0, 10, 50, 100], 30);
     expect(ticks.map((t) => t.month)).toEqual(['2026-08', '2026-10']);
   });
+  it('monthTicks marca la primera etiqueta visible de cada año', () => {
+    const dates = ['2021-11-05', '2021-12-03', '2022-01-10', '2022-02-01', '2026-10-01'];
+    const ticks = monthTicks(dates, [0, 40, 80, 120, 160], 30);
+    expect(ticks.map((t) => [t.month, t.showYear])).toEqual([
+      ['2021-11', true],
+      ['2021-12', false],
+      ['2022-01', true],
+      ['2022-02', false],
+      ['2026-10', true],
+    ]);
+  });
+  it('monthTicks prefiere el comienzo de un año a un mes cualquiera que le quede encima', () => {
+    // Diciembre de 2021 y enero de 2022 no caben juntos: se queda enero, que trae el año nuevo.
+    const dates = ['2021-10-05', '2021-12-20', '2022-01-02', '2022-02-01'];
+    const ticks = monthTicks(dates, [0, 50, 60, 110], 30);
+    expect(ticks.map((t) => [t.month, t.showYear])).toEqual([
+      ['2021-10', true],
+      ['2022-01', true],
+      ['2022-02', false],
+    ]);
+  });
+  it('monthTicks deja el año más reciente cuando dos comienzos de año no caben juntos', () => {
+    // Una sola sesión en 2023, pegada a las de 2026.
+    const dates = ['2022-11-05', '2022-12-03', '2023-01-10', '2026-08-01', '2026-09-01', '2026-10-01'];
+    const ticks = monthTicks(dates, [0, 40, 50, 55, 70, 90], 30);
+    expect(ticks.map((t) => [t.month, t.showYear])).toEqual([
+      ['2022-11', true],
+      ['2026-08', true],
+      ['2026-10', false],
+    ]);
+  });
   it('las marcas de mes van en inglés', () => {
     expect(['2026-08', '2026-09', '2027-01'].map(formatMonthShort)).toEqual(['Aug', 'Sep', 'Jan']);
   });

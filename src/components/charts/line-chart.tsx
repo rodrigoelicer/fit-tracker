@@ -1,9 +1,8 @@
 import { Circle, G, Line, Path, Text as SvgText } from 'react-native-svg';
 
 import { fontSize, useTheme } from '@/constants/theme';
-import { formatMonthShort } from './month-label';
-
 import { axisGutter, ChartSurface } from './chart-surface';
+import { MONTH_AXIS_HEIGHT, MonthAxis } from './month-axis';
 import { dayNumber, linearScale, monthTicks, nearestIndex, niceTicks } from './scale';
 
 export interface LinePoint {
@@ -23,9 +22,9 @@ export interface LineChartProps {
   height?: number;
 }
 
-const PAD = { top: 12, right: 14, bottom: 24 };
+const PAD = { top: 12, right: 14, bottom: MONTH_AXIS_HEIGHT };
 
-export function LineChart({ points, selectedIndex, onSelect, formatY, color, height = 200 }: LineChartProps) {
+export function LineChart({ points, selectedIndex, onSelect, formatY, color, height = 216 }: LineChartProps) {
   const { colors } = useTheme();
   const values = points.map((p) => p.value);
   const { ticks, min, max } = niceTicks(Math.min(...values), Math.max(...values));
@@ -72,17 +71,7 @@ export function LineChart({ points, selectedIndex, onSelect, formatY, color, hei
                 </SvgText>
               </G>
             ))}
-            {labels.map((tick) => (
-              <SvgText
-                key={tick.month}
-                x={xs[tick.index]}
-                y={height - 6}
-                fontSize={fontSize.caption}
-                fill={colors.textMuted}
-                textAnchor="middle">
-                {formatMonthShort(tick.month)}
-              </SvgText>
-            ))}
+            <MonthAxis ticks={labels} xs={xs} width={width} height={height} />
             {selected ? (
               <Line
                 x1={xs[selectedIndex]}

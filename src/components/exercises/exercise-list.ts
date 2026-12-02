@@ -6,7 +6,7 @@ import type { NewExercise } from '@/db/repo';
 import type { ExerciseSummary } from '@/db/stats';
 import type { ExerciseCategory } from '@/db/types';
 import { normalizeName } from '@/domain/catalog';
-import { formatDayShort, todayIso } from '@/domain/dates';
+import { formatDayAuto, todayIso } from '@/domain/dates';
 
 export type NewExerciseType = Omit<NewExercise, 'name' | 'restSeconds'>;
 
@@ -68,9 +68,7 @@ export function groupExercises(summaries: ExerciseSummary[], query = ''): Exerci
 export function summaryCaption(summary: ExerciseSummary, today = todayIso()): string {
   if (!summary.lastDate) return 'No history';
   const count = `${summary.sessions} ${summary.sessions === 1 ? 'workout' : 'workouts'}`;
-  const year = summary.lastDate.slice(0, 4);
-  const last = formatDayShort(summary.lastDate) + (year === today.slice(0, 4) ? '' : ` ${year}`);
-  return `${count} · last ${last}`;
+  return `${count} · last ${formatDayAuto(summary.lastDate, today)}`;
 }
 
 /** El nombre como se guarda: sin espacios de más y con la primera letra en mayúscula. */

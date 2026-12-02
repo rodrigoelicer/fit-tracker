@@ -72,23 +72,35 @@ export interface MonthTick {
   index: number;
   /** Mes en 'YYYY-MM'. */
   month: string;
+  /** Es la primera etiqueta que se muestra de su año: debajo va el año. */
+  showYear: boolean;
 }
 
 /**
- * Una etiqueta por mes, en la primera sesión de ese mes, descartando las que quedarían a menos
- * de `minGap` píxeles de la anterior para que nunca se encimen.
+ * Etiquetas del eje X: una por mes, en la primera sesión de ese mes, descartando las que quedarían
+ * a menos de `minGap` píxeles de otra para que nunca se encimen. El comienzo de cada año tiene
+ * prioridad sobre los demás meses (y los años recientes sobre los antiguos), para que el año no se
+ * quede sin etiqueta. La primera etiqueta de cada año queda marcada para escribir el año debajo.
  */
 export function monthTicks(dates: readonly string[], xs: readonly number[], minGap: number): MonthTick[] {
-  const result: MonthTick[] = [];
-  let lastMonth = '';
-  let lastX = -Infinity;
+  const months: { index: number; month: string }[] = [];
   for (let i = 0; i < dates.length; i += 1) {
     const month = dates[i].slice(0, 7);
-    if (month === lastMonth) continue;
-    lastMonth = month;
-    if (xs[i] - lastX < minGap) continue;
-    result.push({ index: i, month });
-    lastX = xs[i];
+    if (months.length === 0 || months[months.length - 1].month !== month) months.push({ index: i, month });
   }
-  return result;
+  const yearOf = (item: { month: string }) => item.month.slice(0, 4);
+  const startsYear = (item: { month: string }, i: number) => i === 0 || yearOf(months[i - 1]) !== yearOf(item);
+
+  const kept: { index: number; month: string }[] = [];
+  const keepIfFits = (item: { index: number; month: string }) => {
+    if (kept.every((other) => Math.abs(xs[other.index] - xs[item.index]) >= minGap)) kept.push(item);
+  };
+  months.filter(startsYear).reverse().forEach(keepIfFits);
+  months.filter((item, i) => !startsYear(item, i)).forEach(keepIfFits);
+  kept.sort((a, b) => a.index - b.index);
+
+  return kept.map((item, i) => ({
+    ...item,
+    showYear: i === 0 || yearOf(kept[i - 1]) !== yearOf(item),
+  }));
 }

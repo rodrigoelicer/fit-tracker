@@ -4,6 +4,13 @@ import { Pressable, StyleSheet, Switch, View } from 'react-native';
 
 import { BarChart } from '@/components/charts/bar-chart';
 import { LineChart } from '@/components/charts/line-chart';
+import {
+  CHART_RANGES,
+  defaultRange,
+  filterByRange,
+  rangePhrase,
+  type ChartRange,
+} from '@/components/stats/chart-range';
 import { buildMetrics, describeSession, repSegments } from '@/components/stats/exercise-metrics';
 import { IconButton } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -15,7 +22,7 @@ import { useQuery, useWrite } from '@/db/hooks';
 import { adjustExerciseRest, getExercise, REST_SECONDS_MAX, updateExercise } from '@/db/repo';
 import { getExerciseSeries, type ExerciseSessionPoint } from '@/db/stats';
 import type { Exercise } from '@/db/types';
-import { formatDayShort } from '@/domain/dates';
+import { formatDayAuto, formatDayWithYear, todayIso } from '@/domain/dates';
 import {
   formatClock,
   formatDistance,
@@ -62,7 +69,7 @@ function buildTiles(exercise: Exercise, series: ExerciseSessionPoint[]): Tile[] 
       {
         label: 'Max weight',
         value: top === null ? '–' : formatWeight(top),
-        note: firstReached ? formatDayShort(firstReached.date) : undefined,
+        note: firstReached ? formatDayAuto(firstReached.date) : undefined,
       },
       {
         label: 'Last workout',
@@ -96,6 +103,8 @@ export default function ExerciseScreen() {
   const write = useWrite();
   const { colors } = useTheme();
   const [metricKey, setMetricKey] = useState<string | null>(null);
+  // Sin elegir todavía: se abre en 3 meses, o en un periodo más largo si ahí no hay qué dibujar.
+  const [rangeKey, setRangeKey] = useState<ChartRange | null>(null);
   // Se guarda la sesión (no el índice) para que siga seleccionada al cambiar de métrica.
   const [selectedWorkoutId, setSelectedWorkoutId] = useState<number | null>(null);
 
@@ -111,7 +120,9 @@ export default function ExerciseScreen() {
   const { exercise, series } = data;
   const metrics = buildMetrics(exercise, series);
   const metric = metrics.find((m) => m.key === metricKey) ?? metrics[0];
-  const items = metric.items;
+  const today = todayIso();
+  const range = rangeKey ?? defaultRange(metric.items.map((item) => item.point.date), today);
+  const items = filterByRange(metric.items, (item) => item.point.date, range, today);
   const found = items.findIndex((item) => item.point.workoutId === selectedWorkoutId);
   const selectedIndex = found >= 0 ? found : items.length - 1;
   const selected = items[selectedIndex];
@@ -165,6 +176,31 @@ export default function ExerciseScreen() {
           </Txt>
         )}
 
+        {metric.items.length >= 2 ? (
+          <View style={styles.ranges}>
+            {CHART_RANGES.map((option) => {
+              const active = option.key === range;
+              return (
+                <Pressable
+                  key={option.key}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: active }}
+                  hitSlop={6}
+                  onPress={() => setRangeKey(option.key)}
+                  style={[
+                    styles.range,
+                    { borderColor: active ? colors.accent : colors.border },
+                    active && { backgroundColor: colors.accentSoft },
+                  ]}>
+                  <Txt variant="label" color={active ? 'accent' : 'textSecondary'}>
+                    {option.label}
+                  </Txt>
+                </Pressable>
+              );
+            })}
+          </View>
+        ) : null}
+
         {items.length >= 2 ? (
           metric.kind === 'line' ? (
             <LineChart
@@ -188,7 +224,13 @@ export default function ExerciseScreen() {
             />
           )
         ) : (
-          <Txt color="textSecondary">Not enough workouts for a chart yet</Txt>
+          <Txt color="textSecondary">
+            {metric.items.length < 2
+              ? 'Not enough workouts for a chart yet'
+              : items.length === 0
+                ? `No workouts in ${rangePhrase(range)}`
+                : `Only one workout in ${rangePhrase(range)}`}
+          </Txt>
         )}
 
         {stacked ? (
@@ -216,7 +258,7 @@ export default function ExerciseScreen() {
         {selected ? (
           <View style={styles.detail}>
             <Txt variant="caption" color="textSecondary">
-              {formatDayShort(selected.point.date)}
+              {formatDayWithYear(selected.point.date)}
             </Txt>
             <Txt variant="bodyStrong" tabular>
               {metric.formatValue(selected.point)}
@@ -292,7 +334,7 @@ export default function ExerciseScreen() {
                   pressed && styles.pressed,
                 ]}>
                 <View style={styles.itemText}>
-                  <Txt variant="bodyStrong">{formatDayShort(point.date)}</Txt>
+                  <Txt variant="bodyStrong">{formatDayAuto(point.date)}</Txt>
                   <Txt variant="caption" color="textSecondary">
                     {describeSession(exercise, point)}
                   </Txt>
@@ -324,6 +366,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: radius.sm,
+  },
+  ranges: { flexDirection: 'row', gap: spacing.sm },
+  range: {
+    minHeight: 36,
+    paddingHorizontal: spacing.md,
+    justifyContent: 'center',
+    borderRadius: radius.pill,
+    borderWidth: 1,
   },
   legend: { flexDirection: 'row', gap: spacing.lg },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },

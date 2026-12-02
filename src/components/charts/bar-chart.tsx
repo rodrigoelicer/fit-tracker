@@ -3,7 +3,7 @@ import { G, Line, Path, Text as SvgText } from 'react-native-svg';
 import { fontSize, useTheme } from '@/constants/theme';
 
 import { axisGutter, ChartSurface } from './chart-surface';
-import { formatMonthShort } from './month-label';
+import { MONTH_AXIS_HEIGHT, MonthAxis } from './month-axis';
 import { linearScale, monthTicks, nearestIndex, niceTicks } from './scale';
 
 export interface BarSegment {
@@ -28,7 +28,7 @@ export interface BarChartProps {
   height?: number;
 }
 
-const PAD = { top: 12, right: 8, bottom: 24 };
+const PAD = { top: 12, right: 8, bottom: MONTH_AXIS_HEIGHT };
 const RADIUS = 4;
 
 /** Rectángulo con las dos esquinas de arriba redondeadas (o sin redondeo si no es el segmento superior). */
@@ -41,7 +41,7 @@ export function barPath(x: number, y: number, w: number, h: number, round: boole
   );
 }
 
-export function BarChart({ bars, selectedIndex, onSelect, formatY, height = 200 }: BarChartProps) {
+export function BarChart({ bars, selectedIndex, onSelect, formatY, height = 216 }: BarChartProps) {
   const { colors } = useTheme();
   const totals = bars.map((bar) => bar.segments.reduce((sum, s) => sum + s.value, 0));
   const { ticks, max } = niceTicks(0, Math.max(...totals), 3, true);
@@ -113,17 +113,7 @@ export function BarChart({ bars, selectedIndex, onSelect, formatY, height = 200 
                 </G>
               );
             })}
-            {labels.map((tick) => (
-              <SvgText
-                key={tick.month}
-                x={xs[tick.index]}
-                y={height - 6}
-                fontSize={fontSize.caption}
-                fill={colors.textMuted}
-                textAnchor="middle">
-                {formatMonthShort(tick.month)}
-              </SvgText>
-            ))}
+            <MonthAxis ticks={labels} xs={xs} width={width} height={height} />
           </G>
         );
       }}

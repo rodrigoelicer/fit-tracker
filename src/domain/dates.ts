@@ -75,6 +75,19 @@ export function formatDayShort(iso: string): string {
   return `${DAYS_SHORT[parseIsoDate(iso).getDay()]} ${day} ${MONTHS_SHORT[month - 1]}`;
 }
 
+/** "Fri 27 Nov 2026" */
+export function formatDayWithYear(iso: string): string {
+  return `${formatDayShort(iso)} ${parts(iso).year}`;
+}
+
+/**
+ * "Fri 27 Nov" si la fecha es del año en curso y "Fri 27 Nov 2021" si no, para que una fecha
+ * antigua no se confunda con una reciente.
+ */
+export function formatDayAuto(iso: string, today = todayIso()): string {
+  return parts(iso).year === parts(today).year ? formatDayShort(iso) : formatDayWithYear(iso);
+}
+
 /** "Friday 27 November" */
 export function formatDayLong(iso: string): string {
   const { month, day } = parts(iso);

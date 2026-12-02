@@ -5,20 +5,33 @@ import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { groupExercises, summaryCaption } from '@/components/exercises/exercise-list';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { GroupRow } from '@/components/ui/group-row';
 import { Icon } from '@/components/ui/icon';
 import { Screen } from '@/components/ui/screen';
 import { Txt } from '@/components/ui/txt';
 import { fontSize, radius, spacing, touchTarget, useTheme } from '@/constants/theme';
 import { useQuery } from '@/db/hooks';
 import { listExerciseSummaries } from '@/db/stats';
+import type { ExerciseCategory } from '@/db/types';
 
 export default function ExercisesScreen() {
   const router = useRouter();
   const { colors } = useTheme();
   const [query, setQuery] = useState('');
+  // Las categorías parten cerradas, igual que los años del historial.
+  const [expanded, setExpanded] = useState<ReadonlySet<ExerciseCategory>>(new Set());
   // Por nombre, no por fecha: así cada ejercicio queda siempre en el mismo lugar de su grupo.
   const { data } = useQuery((db) => listExerciseSummaries(db, 'name'));
   const groups = groupExercises(data ?? [], query);
+  // Al buscar se abren todas: un resultado escondido en una categoría cerrada no sirve.
+  const searching = query.trim().length > 0;
+
+  const toggle = (category: ExerciseCategory) =>
+    setExpanded((current) => {
+      const next = new Set(current);
+      if (!next.delete(category)) next.add(category);
+      return next;
+    });
 
   return (
     <Screen
@@ -48,39 +61,50 @@ export default function ExercisesScreen() {
         </Txt>
       ) : null}
 
-      {groups.map((group) => (
-        <View key={group.category} style={styles.group}>
-          <Txt variant="label" color="textSecondary">
-            {group.title}
-          </Txt>
-          <Card style={styles.list}>
-            {group.items.map((summary, i) => (
-              <Pressable
-                key={summary.exercise.id}
-                accessibilityRole="button"
-                onPress={() =>
-                  router.push({
-                    pathname: '/exercise/[id]',
-                    params: { id: String(summary.exercise.id) },
-                  })
-                }
-                style={({ pressed }) => [
-                  styles.item,
-                  i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
-                  pressed && styles.pressed,
-                ]}>
-                <View style={styles.itemText}>
-                  <Txt variant="bodyStrong">{summary.exercise.name}</Txt>
-                  <Txt variant="caption" color="textSecondary">
-                    {summaryCaption(summary)}
-                  </Txt>
-                </View>
-                <Icon name="chevron_right" color="textMuted" />
-              </Pressable>
-            ))}
-          </Card>
-        </View>
-      ))}
+      {groups.map((group) => {
+        const open = searching || expanded.has(group.category);
+        return (
+          <View key={group.category} style={styles.group}>
+            <GroupRow
+              title={group.title}
+              caption={`${group.items.length} ${group.items.length === 1 ? 'exercise' : 'exercises'}`}
+              expanded={open}
+              onPress={() => toggle(group.category)}
+            />
+            {open ? (
+              <Card style={styles.list}>
+                {group.items.map((summary, i) => (
+                  <Pressable
+                    key={summary.exercise.id}
+                    accessibilityRole="button"
+                    onPress={() =>
+                      router.push({
+                        pathname: '/exercise/[id]',
+                        params: { id: String(summary.exercise.id) },
+                      })
+                    }
+                    style={({ pressed }) => [
+                      styles.item,
+                      i > 0 && {
+                        borderTopWidth: StyleSheet.hairlineWidth,
+                        borderTopColor: colors.border,
+                      },
+                      pressed && styles.pressed,
+                    ]}>
+                    <View style={styles.itemText}>
+                      <Txt variant="bodyStrong">{summary.exercise.name}</Txt>
+                      <Txt variant="caption" color="textSecondary">
+                        {summaryCaption(summary)}
+                      </Txt>
+                    </View>
+                    <Icon name="chevron_right" color="textMuted" />
+                  </Pressable>
+                ))}
+              </Card>
+            ) : null}
+          </View>
+        );
+      })}
     </Screen>
   );
 }

@@ -315,7 +315,7 @@ export type ExerciseSummaryOrder = 'recent' | 'name';
 /**
  * Todos los ejercicios con sus sesiones y la última fecha. Con `recent` (el orden por omisión, el
  * del selector de ejercicios) van primero los que tienen historial, el más reciente primero, y luego
- * el resto por nombre. Con `name` (la pestaña de progreso) van todos por nombre, sin distinguir
+ * el resto por nombre. Con `name` (la pestaña de ejercicios) van todos por nombre, sin distinguir
  * mayúsculas.
  */
 export async function listExerciseSummaries(

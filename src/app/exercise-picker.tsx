@@ -2,7 +2,12 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
-import { plural } from '@/components/session/session-logic';
+import {
+  cleanExerciseName,
+  NEW_EXERCISE_TYPES,
+  summaryCaption,
+  type NewExerciseType,
+} from '@/components/exercises/exercise-list';
 import { Button } from '@/components/ui/button';
 import { notify } from '@/components/ui/dialog';
 import { Icon } from '@/components/ui/icon';
@@ -11,35 +16,15 @@ import { Txt } from '@/components/ui/txt';
 import { fontSize, radius, spacing, touchTarget, useTheme } from '@/constants/theme';
 import type { Db } from '@/db/database';
 import { useQuery, useWrite } from '@/db/hooks';
-import { createExercise, getWorkoutDetail, type NewExercise } from '@/db/repo';
+import { createExercise, getWorkoutDetail } from '@/db/repo';
 import { addExerciseToWorkout } from '@/db/session';
-import { listExerciseSummaries, type ExerciseSummary } from '@/db/stats';
+import { listExerciseSummaries } from '@/db/stats';
 import { defaultRestSeconds, normalizeName } from '@/domain/catalog';
-import { formatDayShort } from '@/domain/dates';
-
-type NewExerciseType = Omit<NewExercise, 'name' | 'restSeconds'>;
-
-const NEW_TYPES: { title: string; input: NewExerciseType }[] = [
-  { title: 'Weighted', input: { kind: 'strength', category: 'fuerza', usesWeight: true } },
-  { title: 'Bodyweight', input: { kind: 'strength', category: 'calistenia', usesWeight: false } },
-  { title: 'Timed', input: { kind: 'timed', category: 'calistenia' } },
-  { title: 'Cardio', input: { kind: 'cardio', category: 'cardio' } },
-];
 
 async function loadPicker(db: Db, workoutId: number) {
   const summaries = await listExerciseSummaries(db);
   const workout = Number.isFinite(workoutId) ? await getWorkoutDetail(db, workoutId) : null;
   return { summaries, inWorkout: workout ? workout.exercises.map((entry) => entry.exerciseId) : [] };
-}
-
-function summaryCaption(summary: ExerciseSummary): string {
-  if (!summary.lastDate) return 'No history';
-  return `${plural(summary.sessions, 'workout', 'workouts')} · last ${formatDayShort(summary.lastDate)}`;
-}
-
-/** Primera letra en mayúscula, como escribe los nombres en sus notas. */
-function capitalize(text: string): string {
-  return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 export default function ExercisePickerScreen() {
@@ -57,7 +42,7 @@ export default function ExercisePickerScreen() {
   const saving = useRef(false);
 
   const wanted = normalizeName(query);
-  const newName = capitalize(query.trim().replace(/\s+/g, ' '));
+  const newName = cleanExerciseName(query);
   const summaries = data?.summaries ?? [];
   const filtered = wanted
     ? summaries.filter((summary) => normalizeName(summary.exercise.name).includes(wanted))
@@ -171,7 +156,7 @@ export default function ExercisePickerScreen() {
               <Txt variant="caption" color="textSecondary">
                 How do you log it?
               </Txt>
-              {NEW_TYPES.map((type) => (
+              {NEW_EXERCISE_TYPES.map((type) => (
                 <Button
                   key={type.title}
                   title={type.title}

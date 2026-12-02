@@ -25,6 +25,10 @@ export default function TabsLayout() {
         <NativeTabs.Trigger.Label>Progress</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon md="monitoring" />
       </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="exercises">
+        <NativeTabs.Trigger.Label>Exercises</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon md="format_list_bulleted" />
+      </NativeTabs.Trigger>
     </NativeTabs>
   );
 }

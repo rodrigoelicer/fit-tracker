@@ -39,6 +39,7 @@ export default function RootLayout() {
           />
           <Stack.Screen name="workout/[id]" options={{ title: 'Workout' }} />
           <Stack.Screen name="exercise/[id]" options={{ title: 'Exercise' }} />
+          <Stack.Screen name="exercise/new" options={{ title: 'New exercise' }} />
           <Stack.Screen name="settings/index" options={{ title: 'Settings' }} />
           <Stack.Screen name="settings/import-file" options={{ title: 'Import file' }} />
         </Stack>

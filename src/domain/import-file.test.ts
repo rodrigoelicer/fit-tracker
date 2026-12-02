@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { exportBackup, parseBackup } from '@/db/backup';
+import { exportBackup, isBackupFile, parseBackup } from '@/db/backup';
 import { findExerciseByName, listExercises, listWorkoutDetails } from '@/db/repo';
 import { createMigratedTestDb, REAL_NOTES } from '@/db/testing';
 
@@ -99,12 +99,19 @@ describe('parseImportFile', () => {
     expect(problemsOf(file([]))).toEqual(['The file has no workouts or notes.']);
   });
 
-  it('reconoce un respaldo y manda a restaurarlo', async () => {
+  it('reconoce un respaldo y no lo trata como archivo de entrenamientos', async () => {
     const db = await createMigratedTestDb();
     const backup = JSON.stringify(await exportBackup(db, new Date(2026, 10, 30)));
+    expect(isBackupFile(backup)).toBe(true);
     expect(problemsOf(backup)).toEqual([
-      'This file is a full backup. Restore it from Settings → Restore backup.',
+      'This file is a full backup, not a list of workouts to import.',
     ]);
+  });
+
+  it('un archivo de entrenamientos, uno ajeno o uno ilegible no son un respaldo', () => {
+    expect(isBackupFile(file([]))).toBe(false);
+    expect(isBackupFile('{"app":"otra","workoutExercises":[]}')).toBe(false);
+    expect(isBackupFile('esto no es JSON')).toBe(false);
   });
 
   it('informa todos los problemas juntos, con su ubicación, y no importa nada', () => {
@@ -221,8 +228,9 @@ describe.skipIf(REAL_NOTES === null)('archivo generado desde las notas', () => {
     expect(await exportBackup(fromFile, when)).toEqual(await exportBackup(fromNotes, when));
   });
 
-  it('si se elige en Restaurar respaldo, se explica dónde va', () => {
-    expect(() => parseBackup(text)).toThrow('Settings → Import from a file');
+  it('no se confunde con un respaldo, y restaurarlo como tal se rechaza', () => {
+    expect(isBackupFile(text)).toBe(false);
+    expect(() => parseBackup(text)).toThrow('it is not a backup');
   });
 
   it('volver a generarlo desde lo leído da el mismo archivo', () => {

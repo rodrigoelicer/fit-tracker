@@ -117,8 +117,10 @@ npm run web         # versión web, solo para revisar pantallas en el navegador
 
 ## Datos
 
-Todo queda en el teléfono. Desde Settings se puede exportar un respaldo en JSON, restaurarlo, e
-importar entrenamientos desde un archivo.
+Todo queda en el teléfono. Settings tiene dos acciones: **Export backup**, que guarda una copia
+completa en JSON, e **Import from a file**, que recibe cualquiera de los dos tipos de archivo y
+reconoce cuál es. Un respaldo reemplaza todo lo que hay en la app (pide confirmación antes); un
+archivo de entrenamientos solo agrega las fechas que faltan.
 
 ### Importar entrenamientos desde un archivo
 

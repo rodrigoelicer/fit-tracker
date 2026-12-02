@@ -1,9 +1,9 @@
-/** Archivos: guardar o compartir el respaldo, y elegir un archivo para restaurar o importar. */
+/** Archivos: guardar o compartir el respaldo, y elegir el archivo que se va a importar. */
 import * as DocumentPicker from 'expo-document-picker';
 import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 
-import { type BackupFile, exportBackup, parseBackup } from '@/db/backup';
+import { exportBackup } from '@/db/backup';
 import type { Db } from '@/db/database';
 import { toIsoDate } from '@/domain/dates';
 
@@ -54,10 +54,4 @@ export async function pickTextFile(): Promise<{ name: string; text: string } | n
   const asset = result.assets[0];
   const text = asset.file ? await asset.file.text() : await readPickedText(asset.uri);
   return { name: asset.name, text };
-}
-
-/** Deja elegir un archivo y lo valida. null si se cancela; lanza Error si no es un respaldo. */
-export async function pickBackup(): Promise<BackupFile | null> {
-  const picked = await pickTextFile();
-  return picked ? parseBackup(picked.text) : null;
 }

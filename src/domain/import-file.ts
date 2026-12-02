@@ -292,7 +292,7 @@ export function parseImportFile(json: string): ParseResult {
   if (data.type !== 'import') {
     throw new ImportFileError([
       Array.isArray(data.workoutExercises)
-        ? 'This file is a full backup. Restore it from Settings → Restore backup.'
+        ? 'This file is a full backup, not a list of workouts to import.'
         : 'The file is missing "type": "import".',
     ]);
   }

@@ -1,16 +1,16 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { FlatList, Pressable, StyleSheet, View } from 'react-native';
+import { FlatList, StyleSheet, View } from 'react-native';
 
 import { DayNoteRow } from '@/components/history/day-note-row';
-import { groupHistory, historyRows, type HistoryYear } from '@/components/history/group-history';
+import { groupHistory, historyRows } from '@/components/history/group-history';
 import { WorkoutCard } from '@/components/history/workout-card';
 import { Button } from '@/components/ui/button';
 import { confirmAsync } from '@/components/ui/dialog';
-import { Icon } from '@/components/ui/icon';
+import { GroupRow } from '@/components/ui/group-row';
 import { Screen } from '@/components/ui/screen';
 import { Txt } from '@/components/ui/txt';
-import { radius, spacing, touchTarget, useTheme } from '@/constants/theme';
+import { spacing } from '@/constants/theme';
 import { listRecordEvents, type RecordEvent, type RecordMetric } from '@/db/records';
 import { deleteDayNote, listDayNotes, listWorkoutDetails } from '@/db/repo';
 import { useQuery, useWrite } from '@/db/hooks';
@@ -31,31 +31,11 @@ function plural(count: number, one: string, many: string): string {
   return `${count} ${count === 1 ? one : many}`;
 }
 
-/** Encabezado de un año: se toca para abrir o cerrar sus meses. */
-function YearRow({ group, expanded, onPress }: { group: HistoryYear; expanded: boolean; onPress: () => void }) {
-  const { colors } = useTheme();
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityState={{ expanded }}
-      accessibilityLabel={`${group.year}, ${plural(group.workouts, 'workout', 'workouts')}`}
-      onPress={onPress}
-      style={({ pressed }) => [styles.year, { backgroundColor: colors.surface }, pressed && styles.pressed]}>
-      <View style={styles.yearText}>
-        <Txt variant="heading">{group.year}</Txt>
-        <Txt variant="caption" color="textMuted">
-          {plural(group.workouts, 'workout', 'workouts')}
-        </Txt>
-      </View>
-      <Icon name={expanded ? 'expand_less' : 'expand_more'} size={24} color="textMuted" />
-    </Pressable>
-  );
-}
-
 export default function HistoryScreen() {
   const router = useRouter();
   const write = useWrite();
-  // Todos los años parten cerrados: con varios años de historial la lista completa es larga.
+  // Claves de lo abierto: años ('2026') y meses ('2026-11'). Todo parte cerrado: con varios años
+  // de historial la lista completa es larga.
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
   const { data } = useQuery(async (db) => ({
     workouts: await listWorkoutDetails(db, { finishedOnly: true }),
@@ -66,10 +46,10 @@ export default function HistoryScreen() {
   const years = data ? groupHistory(data.workouts, data.notes) : [];
   const rows = historyRows(years, expanded);
 
-  const toggle = (year: string) =>
+  const toggle = (key: string) =>
     setExpanded((current) => {
       const next = new Set(current);
-      if (!next.delete(year)) next.add(year);
+      if (!next.delete(key)) next.add(key);
       return next;
     });
   const recordsByWorkout = groupRecords(data?.records ?? []);
@@ -108,20 +88,26 @@ export default function HistoryScreen() {
           renderItem={({ item: row }) => {
             if (row.type === 'year') {
               return (
-                <YearRow
-                  group={row.group}
-                  expanded={row.expanded}
-                  onPress={() => toggle(row.group.year)}
-                />
+                <View style={styles.group}>
+                  <GroupRow
+                    title={row.group.year}
+                    caption={plural(row.group.workouts, 'workout', 'workouts')}
+                    expanded={row.expanded}
+                    onPress={() => toggle(row.group.year)}
+                  />
+                </View>
               );
             }
             if (row.type === 'month') {
               return (
-                <View style={styles.monthHeader}>
-                  <Txt variant="bodyStrong">{row.month.title}</Txt>
-                  <Txt variant="caption" color="textMuted">
-                    {plural(row.month.days, 'day', 'days')}
-                  </Txt>
+                <View style={styles.group}>
+                  <GroupRow
+                    level="secondary"
+                    title={row.month.title}
+                    caption={plural(row.month.workouts, 'workout', 'workouts')}
+                    expanded={row.expanded}
+                    onPress={() => toggle(row.month.key)}
+                  />
                 </View>
               );
             }
@@ -152,25 +138,7 @@ export default function HistoryScreen() {
 
 const styles = StyleSheet.create({
   list: { paddingBottom: spacing.xxl * 3 },
-  year: {
-    minHeight: touchTarget + spacing.md,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.sm,
-    marginBottom: spacing.sm,
-    borderRadius: radius.md,
-  },
-  yearText: { gap: 2 },
-  pressed: { opacity: 0.7 },
-  monthHeader: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    gap: spacing.sm,
-    paddingTop: spacing.md,
-    paddingBottom: spacing.sm,
-  },
+  group: { marginBottom: spacing.sm },
   item: { marginBottom: spacing.sm },
   empty: { flex: 1, justifyContent: 'center', gap: spacing.lg, paddingBottom: spacing.xxl * 2 },
 });

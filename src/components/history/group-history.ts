@@ -11,6 +11,7 @@ export interface HistoryMonth {
   title: string;
   /** Días distintos con algo anotado. */
   days: number;
+  workouts: number;
   items: HistoryItem[];
 }
 
@@ -21,10 +22,10 @@ export interface HistoryYear {
   months: HistoryMonth[];
 }
 
-/** Lo que muestra la lista: un año, un mes de un año abierto, o una sesión o nota de ese mes. */
+/** Lo que muestra la lista: un año, un mes de un año abierto, o una sesión o nota de un mes abierto. */
 export type HistoryRow =
   | { type: 'year'; key: string; group: HistoryYear; expanded: boolean }
-  | { type: 'month'; key: string; month: HistoryMonth }
+  | { type: 'month'; key: string; month: HistoryMonth; expanded: boolean }
   | HistoryItem;
 
 /** Junta sesiones y notas por fecha (más nuevas primero) y las agrupa por año y, dentro, por mes. */
@@ -49,11 +50,20 @@ export function groupHistory(workouts: WorkoutDetail[], notes: DayNote[]): Histo
     }
     let month = year.months[year.months.length - 1];
     if (!month || month.key !== monthKey(item.date)) {
-      month = { key: monthKey(item.date), title: formatMonthYear(item.date), days: 0, items: [] };
+      month = {
+        key: monthKey(item.date),
+        title: formatMonthYear(item.date),
+        days: 0,
+        workouts: 0,
+        items: [],
+      };
       year.months.push(month);
     }
     month.items.push(item);
-    if (item.type === 'workout') year.workouts += 1;
+    if (item.type === 'workout') {
+      year.workouts += 1;
+      month.workouts += 1;
+    }
     if (!dates.has(item.date)) {
       dates.add(item.date);
       month.days += 1;
@@ -63,16 +73,20 @@ export function groupHistory(workouts: WorkoutDetail[], notes: DayNote[]): Histo
   return years;
 }
 
-/** Filas de la lista: todos los años, y los meses y sesiones solo de los años abiertos. */
+/**
+ * Filas de la lista: todos los años, los meses de los años abiertos y las sesiones de los meses
+ * abiertos. `expanded` trae las claves de lo abierto: el año ('2026') o el mes ('2026-11').
+ */
 export function historyRows(years: HistoryYear[], expanded: ReadonlySet<string>): HistoryRow[] {
   const rows: HistoryRow[] = [];
   for (const group of years) {
-    const open = expanded.has(group.year);
-    rows.push({ type: 'year', key: `y${group.year}`, group, expanded: open });
-    if (!open) continue;
+    const yearOpen = expanded.has(group.year);
+    rows.push({ type: 'year', key: `y${group.year}`, group, expanded: yearOpen });
+    if (!yearOpen) continue;
     for (const month of group.months) {
-      rows.push({ type: 'month', key: `m${month.key}`, month });
-      rows.push(...month.items);
+      const monthOpen = expanded.has(month.key);
+      rows.push({ type: 'month', key: `m${month.key}`, month, expanded: monthOpen });
+      if (monthOpen) rows.push(...month.items);
     }
   }
   return rows;

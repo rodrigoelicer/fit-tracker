@@ -19,10 +19,12 @@ describe('groupHistory', () => {
       ['2022', 1, 1],
       ['2021', 1, 1],
     ]);
-    expect(years[0].months.map((m) => [m.key, m.title, m.days, m.items.map((i) => i.key)])).toEqual([
-      ['2026-11', 'November 2026', 1, ['w2', 'w3', 'n1']],
-      ['2026-10', 'October 2026', 1, ['w4']],
-      ['2026-08', 'August 2026', 1, ['n2']],
+    expect(
+      years[0].months.map((m) => [m.key, m.title, m.days, m.workouts, m.items.map((i) => i.key)]),
+    ).toEqual([
+      ['2026-11', 'November 2026', 1, 2, ['w2', 'w3', 'n1']],
+      ['2026-10', 'October 2026', 1, 1, ['w4']],
+      ['2026-08', 'August 2026', 1, 0, ['n2']],
     ]);
   });
 });
@@ -32,9 +34,40 @@ describe('historyRows', () => {
     expect(historyRows(years, new Set()).map((row) => row.key)).toEqual(['y2026', 'y2022', 'y2021']);
   });
 
-  it('un año abierto muestra sus meses y sesiones; los demás siguen cerrados', () => {
-    const rows = historyRows(years, new Set(['2022']));
-    expect(rows.map((row) => row.key)).toEqual(['y2026', 'y2022', 'm2022-01', 'w1', 'y2021']);
-    expect(rows.filter((row) => row.type === 'year').map((row) => row.expanded)).toEqual([false, true, false]);
+  it('un año abierto muestra sus meses cerrados; los demás años siguen cerrados', () => {
+    const rows = historyRows(years, new Set(['2026']));
+    expect(rows.map((row) => row.key)).toEqual([
+      'y2026',
+      'm2026-11',
+      'm2026-10',
+      'm2026-08',
+      'y2022',
+      'y2021',
+    ]);
+    expect(rows.filter((row) => row.type === 'year').map((row) => row.expanded)).toEqual([true, false, false]);
+    expect(rows.filter((row) => row.type === 'month').map((row) => row.expanded)).toEqual([false, false, false]);
+  });
+
+  it('un mes abierto muestra sus sesiones y notas; los otros meses del año no', () => {
+    const rows = historyRows(years, new Set(['2026', '2026-11']));
+    expect(rows.map((row) => row.key)).toEqual([
+      'y2026',
+      'm2026-11',
+      'w2',
+      'w3',
+      'n1',
+      'm2026-10',
+      'm2026-08',
+      'y2022',
+      'y2021',
+    ]);
+  });
+
+  it('un mes abierto no se muestra si su año está cerrado', () => {
+    expect(historyRows(years, new Set(['2026-11'])).map((row) => row.key)).toEqual([
+      'y2026',
+      'y2022',
+      'y2021',
+    ]);
   });
 });

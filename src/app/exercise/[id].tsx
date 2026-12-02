@@ -16,6 +16,7 @@ import { IconButton } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Icon } from '@/components/ui/icon';
 import { Screen } from '@/components/ui/screen';
+import { Segmented } from '@/components/ui/segmented';
 import { Txt } from '@/components/ui/txt';
 import { radius, spacing, touchTarget, useTheme } from '@/constants/theme';
 import { useQuery, useWrite } from '@/db/hooks';
@@ -153,23 +154,7 @@ export default function ExerciseScreen() {
 
       <Card>
         {metrics.length > 1 ? (
-          <View style={[styles.segmented, { backgroundColor: colors.surfaceAlt }]}>
-            {metrics.map((m) => {
-              const active = m.key === metric.key;
-              return (
-                <Pressable
-                  key={m.key}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: active }}
-                  onPress={() => setMetricKey(m.key)}
-                  style={[styles.segment, active && { backgroundColor: colors.surface }]}>
-                  <Txt variant="label" color={active ? 'text' : 'textSecondary'}>
-                    {m.label}
-                  </Txt>
-                </Pressable>
-              );
-            })}
-          </View>
+          <Segmented options={metrics} value={metric.key} onChange={setMetricKey} />
         ) : (
           <Txt variant="label" color="textSecondary">
             {metric.label}
@@ -358,14 +343,6 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     padding: spacing.lg,
     gap: spacing.xs,
-  },
-  segmented: { flexDirection: 'row', borderRadius: radius.md, padding: spacing.xs },
-  segment: {
-    flex: 1,
-    minHeight: touchTarget - 8,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: radius.sm,
   },
   ranges: { flexDirection: 'row', gap: spacing.sm },
   range: {

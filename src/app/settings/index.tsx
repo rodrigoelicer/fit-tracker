@@ -1,18 +1,26 @@
 import Constants from 'expo-constants';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { SettingsRow } from '@/components/history/settings-row';
 import { Card } from '@/components/ui/card';
 import { confirmAsync, notify } from '@/components/ui/dialog';
+import { Icon } from '@/components/ui/icon';
 import { Screen } from '@/components/ui/screen';
+import { Segmented } from '@/components/ui/segmented';
 import { Txt } from '@/components/ui/txt';
 import { spacing } from '@/constants/theme';
 import { restoreBackup } from '@/db/backup';
 import { useDb, useQuery, useWrite } from '@/db/hooks';
 import { getActiveWorkout } from '@/db/session';
 import { formatDayLong, toIsoDate } from '@/domain/dates';
+import {
+  getThemePreference,
+  setThemePreference,
+  THEME_OPTIONS,
+  type ThemePreference,
+} from '@/services/appearance';
 import { pickBackup, shareBackup } from '@/services/backup-files';
 import { stopRestTimer } from '@/services/rest-timer';
 
@@ -25,6 +33,12 @@ export default function SettingsScreen() {
   const db = useDb();
   const write = useWrite();
   const [busy, setBusy] = useState<'export' | 'restore' | null>(null);
+  const [theme, setTheme] = useState(getThemePreference);
+
+  const changeTheme = (preference: ThemePreference) => {
+    setTheme(preference);
+    setThemePreference(preference);
+  };
   const { data: totals } = useQuery(async (d) => {
     const workouts = await d.getFirstAsync<{ n: number }>('SELECT COUNT(*) AS n FROM workouts');
     const exercises = await d.getFirstAsync<{ n: number }>('SELECT COUNT(*) AS n FROM exercises');
@@ -82,6 +96,18 @@ export default function SettingsScreen() {
   return (
     <Screen>
       <Card>
+        <View style={styles.themeRow}>
+          <Icon name="dark_mode" size={24} color="accent" />
+          <View style={styles.themeText}>
+            <Txt variant="bodyStrong">Theme</Txt>
+            <Txt variant="label" color="textSecondary">
+              System follows the light or dark mode of your phone.
+            </Txt>
+          </View>
+        </View>
+        <Segmented options={THEME_OPTIONS} value={theme} onChange={changeTheme} />
+      </Card>
+      <Card>
         <SettingsRow
           icon="upload_file"
           title="Import from a file"
@@ -115,4 +141,6 @@ export default function SettingsScreen() {
 
 const styles = StyleSheet.create({
   footer: { marginTop: spacing.sm },
+  themeRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg },
+  themeText: { flex: 1, gap: 2 },
 });

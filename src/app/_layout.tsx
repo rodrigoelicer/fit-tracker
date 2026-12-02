@@ -5,6 +5,10 @@ import { StatusBar } from 'expo-status-bar';
 import { useTheme } from '@/constants/theme';
 import { fromExpo } from '@/db/expo-db';
 import { DATABASE_NAME, migrate } from '@/db/schema';
+import { applyThemePreference } from '@/services/appearance';
+
+// Antes de dibujar nada, para que la app no parta en claro y cambie a oscuro a la vista.
+applyThemePreference();
 
 export default function RootLayout() {
   const { colors, scheme } = useTheme();

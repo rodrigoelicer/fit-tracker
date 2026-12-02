@@ -1,10 +1,11 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { RecordBadge } from '@/components/stats/record-badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { confirmAsync, notify } from '@/components/ui/dialog';
+import { Icon } from '@/components/ui/icon';
 import { Screen } from '@/components/ui/screen';
 import { Txt } from '@/components/ui/txt';
 import { spacing } from '@/constants/theme';
@@ -12,7 +13,7 @@ import { useDb, useQuery, useWrite } from '@/db/hooks';
 import { listRecordEvents } from '@/db/records';
 import { deleteWorkout, getWorkoutDetail } from '@/db/repo';
 import { getActiveWorkout, reopenWorkout, startWorkout } from '@/db/session';
-import { formatDayLong, formatDayShort } from '@/domain/dates';
+import { formatDayAuto, formatDayLong } from '@/domain/dates';
 import { formatDifficulty, formatPace, formatSet } from '@/domain/format';
 
 export default function WorkoutScreen() {
@@ -85,7 +86,7 @@ export default function WorkoutScreen() {
 
   return (
     <Screen>
-      <Stack.Screen options={{ title: formatDayShort(workout.date) }} />
+      <Stack.Screen options={{ title: formatDayAuto(workout.date) }} />
       <View style={styles.heading}>
         <Txt variant="heading">{formatDayLong(workout.date)}</Txt>
         {workout.title ? <Txt color="textSecondary">{workout.title}</Txt> : null}
@@ -96,7 +97,14 @@ export default function WorkoutScreen() {
         const record = records?.find((event) => event.exerciseId === item.exerciseId);
         return (
           <Card key={item.id}>
-            <View style={styles.exerciseHeader}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`${item.exercise.name}, open exercise`}
+              hitSlop={8}
+              onPress={() =>
+                router.push({ pathname: '/exercise/[id]', params: { id: String(item.exerciseId) } })
+              }
+              style={({ pressed }) => [styles.exerciseHeader, pressed && styles.pressed]}>
               <Txt variant="bodyStrong" style={styles.exerciseName}>
                 {item.exercise.name}
                 {item.label ? (
@@ -104,7 +112,8 @@ export default function WorkoutScreen() {
                 ) : null}
               </Txt>
               {record ? <RecordBadge metric={record.metric} /> : null}
-            </View>
+              <Icon name="chevron_right" color="textMuted" />
+            </Pressable>
             {item.difficulty !== null ? (
               <Txt variant="caption" color="textSecondary" tabular>
                 {formatDifficulty(item.difficulty)}
@@ -167,7 +176,8 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: spacing.sm,
   },
-  exerciseName: { flexShrink: 1 },
+  exerciseName: { flex: 1 },
+  pressed: { opacity: 0.6 },
   setRow: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.md },
   setNumber: { width: 20 },
   setText: { flex: 1 },

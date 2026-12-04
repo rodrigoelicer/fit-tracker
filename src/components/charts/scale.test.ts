@@ -65,23 +65,35 @@ describe('timeTicks', () => {
     ]);
   });
 
-  it('en un año espacia los meses y vuelve a poner el año en enero', () => {
+  it('si el periodo empieza a mitad de mes, la primera marca va en el inicio con su año', () => {
+    // Tres meses contados desde el 4 de diciembre: el eje parte el 4 de septiembre.
+    expect(summary('2026-09-04', '2026-12-04', 300)).toEqual([
+      ['2026-09-04', false, true],
+      ['2026-10-01', false, false],
+      ['2026-11-01', false, false],
+      ['2026-12-01', false, false],
+    ]);
+  });
+
+  it('en un año espacia los meses; omite la marca que quedaría encima del inicio', () => {
+    // El 1 de enero queda a menos de 40 px del 1 de diciembre: el año 2026 pasa a marzo.
     expect(summary('2025-12-01', '2026-12-01', 300)).toEqual([
-      ['2026-01-01', false, true],
-      ['2026-03-01', false, false],
+      ['2025-12-01', false, true],
+      ['2026-03-01', false, true],
       ['2026-05-01', false, false],
       ['2026-07-01', false, false],
       ['2026-09-01', false, false],
       ['2026-11-01', false, false],
     ]);
     expect(summary('2025-10-15', '2026-04-15', 300).filter((t) => t[2]).map((t) => t[0])).toEqual([
-      '2025-11-01',
+      '2025-10-15',
       '2026-01-01',
     ]);
   });
 
   it('en varios años marca cada año, también los que no tienen sesiones', () => {
     expect(summary('2021-02-09', '2026-11-26', 300)).toEqual([
+      ['2021-02-09', true, false],
       ['2022-01-01', true, false],
       ['2023-01-01', true, false],
       ['2024-01-01', true, false],

@@ -69,11 +69,11 @@ export function nearestIndex(xs: readonly number[], x: number): number {
 }
 
 export interface TimeTick {
-  /** Día que marca ('YYYY-MM-DD'): el primero de un mes o, si no cabe ninguno, el inicio del eje. */
+  /** Día que marca ('YYYY-MM-DD'): el inicio del eje o el primero de un mes. */
   date: string;
   /** Con marcas cada uno o más años la etiqueta es el año; si no, el mes. */
   yearly: boolean;
-  /** En marcas de mes: es la primera de su año, y debajo va el año. */
+  /** En marcas de mes: es la primera del eje o la primera de un año nuevo, y debajo va el año. */
   showYear: boolean;
 }
 
@@ -121,21 +121,25 @@ export function alignedStart(from: string, to: string, plotWidth: number, minGap
 
 /**
  * Marcas del eje X para el periodo `from`–`to`, a intervalos regulares del calendario y no donde
- * haya sesiones: así un tramo sin entrenar también tiene sus marcas (ver `tickStep`).
+ * haya sesiones: así un tramo sin entrenar también tiene sus marcas (ver `tickStep`). La primera
+ * marca va siempre en el inicio del eje, con su año, para que se lea desde cuándo parte el
+ * gráfico; las marcas regulares que le quedarían encima se omiten. Después, el año vuelve a
+ * aparecer en la primera marca de cada año nuevo.
  */
 export function timeTicks(from: string, to: string, plotWidth: number, minGap: number): TimeTick[] {
   const step = tickStep(from, to, plotWidth, minGap);
   const yearly = step >= 12;
+  const first = from.slice(0, 10);
+  const end = to.slice(0, 10);
+  const span = Math.max(1, dayNumber(end) - dayNumber(first));
+  const pixelsFromStart = (date: string) => ((dayNumber(date) - dayNumber(first)) / span) * plotWidth;
 
-  const dates: string[] = [];
-  const last = monthIndex(to);
-  for (let index = monthIndex(from); index <= last; index += 1) {
+  const dates = [first];
+  for (let index = monthIndex(first); index <= monthIndex(end); index += 1) {
     if (index % step !== 0) continue;
     const date = firstOfMonth(index);
-    if (date >= from.slice(0, 10) && date <= to.slice(0, 10)) dates.push(date);
+    if (date > first && date <= end && pixelsFromStart(date) >= minGap) dates.push(date);
   }
-  // Un periodo corto puede no contener ningún comienzo de mes: se marca su inicio.
-  if (dates.length === 0) return [{ date: from.slice(0, 10), yearly: false, showYear: true }];
 
   return dates.map((date, i) => ({
     date,

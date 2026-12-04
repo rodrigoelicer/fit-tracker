@@ -4,7 +4,9 @@ import type { ExerciseSummary } from '@/db/stats';
 import type { ExerciseCategory } from '@/db/types';
 
 import {
+  categoryTitle,
   cleanExerciseName,
+  exerciseType,
   findSameName,
   groupExercises,
   summaryCaption,
@@ -95,3 +97,19 @@ describe('findSameName', () => {
     expect(findSameName('  ', existing)).toBeNull();
   });
 });
+
+describe('exerciseType y categoryTitle', () => {
+  it('dan el tipo con que se creó el ejercicio y el nombre de su categoría', () => {
+    expect(exerciseType({ kind: 'strength', usesWeight: true }).title).toBe('Weighted');
+    expect(exerciseType({ kind: 'strength', usesWeight: false }).title).toBe('Bodyweight');
+    expect(exerciseType({ kind: 'timed', usesWeight: false }).title).toBe('Timed');
+    expect(exerciseType({ kind: 'cardio', usesWeight: false }).title).toBe('Cardio');
+    expect(exerciseType({ kind: 'timed', usesWeight: false }).hint).toBe('How long you hold it, like a plank');
+    expect(['fuerza', 'calistenia', 'cardio'].map((c) => categoryTitle(c as ExerciseCategory))).toEqual([
+      'Strength',
+      'Calisthenics',
+      'Cardio',
+    ]);
+  });
+});
+

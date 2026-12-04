@@ -14,6 +14,7 @@ import {
 } from '@/components/stats/chart-range';
 import { buildMetrics, describeSession, repSegments } from '@/components/stats/exercise-metrics';
 import { buildTiles } from '@/components/stats/exercise-tiles';
+import { categoryTitle, exerciseType } from '@/components/exercises/exercise-list';
 import { IconButton } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { OpenArrow } from '@/components/ui/icon';
@@ -225,6 +226,24 @@ export default function ExerciseScreen() {
 
       <Card>
         <Txt variant="heading">Exercise settings</Txt>
+        <View style={styles.infoRow}>
+          <View style={styles.infoText}>
+            <Txt>How you log it</Txt>
+            <Txt variant="caption" color="textSecondary">
+              {exerciseType(exercise).hint}
+            </Txt>
+          </View>
+          <Txt variant="bodyStrong">{exerciseType(exercise).title}</Txt>
+        </View>
+        <View style={styles.infoRow}>
+          <View style={styles.infoText}>
+            <Txt>Category</Txt>
+            <Txt variant="caption" color="textSecondary">
+              Where it appears in Exercises
+            </Txt>
+          </View>
+          <Txt variant="bodyStrong">{categoryTitle(exercise.category)}</Txt>
+        </View>
         <View style={styles.settingRow}>
           <Txt>Rest</Txt>
           <View style={styles.restControl}>
@@ -332,6 +351,13 @@ const styles = StyleSheet.create({
   detail: { gap: 2, minHeight: 40 },
   restControl: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   restValue: { minWidth: 96 },
+  infoRow: {
+    minHeight: touchTarget,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+  },
+  infoText: { flex: 1, gap: 2 },
   settingRow: {
     minHeight: touchTarget,
     flexDirection: 'row',

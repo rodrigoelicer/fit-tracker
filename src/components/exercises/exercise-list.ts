@@ -4,7 +4,7 @@
  */
 import type { NewExercise } from '@/db/repo';
 import type { ExerciseSummary } from '@/db/stats';
-import type { ExerciseCategory } from '@/db/types';
+import type { Exercise, ExerciseCategory } from '@/db/types';
 import { normalizeName } from '@/domain/catalog';
 import { formatDayAuto, todayIso } from '@/domain/dates';
 
@@ -39,6 +39,21 @@ const GROUPS: { category: ExerciseCategory; title: string }[] = [
   { category: 'calistenia', title: 'Calisthenics' },
   { category: 'cardio', title: 'Cardio' },
 ];
+
+/**
+ * Cómo se registra un ejercicio, con el mismo nombre y la misma explicación que se eligieron al
+ * crearlo. Entre los de fuerza, lo decide si usa peso: el interruptor "Uses weight" lo cambia.
+ */
+export function exerciseType(exercise: Pick<Exercise, 'kind' | 'usesWeight'>) {
+  if (exercise.kind === 'timed') return NEW_EXERCISE_TYPES[2];
+  if (exercise.kind === 'cardio') return NEW_EXERCISE_TYPES[3];
+  return exercise.usesWeight ? NEW_EXERCISE_TYPES[0] : NEW_EXERCISE_TYPES[1];
+}
+
+/** "Strength", "Calisthenics" o "Cardio": el grupo en que aparece en la pestaña de ejercicios. */
+export function categoryTitle(category: ExerciseCategory): string {
+  return GROUPS.find((group) => group.category === category)?.title ?? category;
+}
 
 export interface ExerciseGroup {
   category: ExerciseCategory;

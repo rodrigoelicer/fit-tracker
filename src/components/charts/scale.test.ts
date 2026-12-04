@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest';
 
 import { formatMonthShort } from './month-label';
-import { barWidthFor, dayNumber, linearScale, nearestIndex, niceTicks, timeTicks } from './scale';
+import {
+  alignedStart,
+  barWidthFor,
+  dayNumber,
+  linearScale,
+  nearestIndex,
+  niceTicks,
+  timeTicks,
+} from './scale';
 
 describe('niceTicks', () => {
   it('no aplana pesos entre 4.5 y 11.5', () => {
@@ -109,6 +117,36 @@ describe('barWidthFor', () => {
 
   it('dos sesiones el mismo día no achican las barras', () => {
     expect(barWidthFor([0, 60, 60, 120])).toBe(24);
+  });
+});
+
+describe('alignedStart', () => {
+  it('con marcas por año, el eje parte el 1 de enero del año de la primera sesión', () => {
+    const start = alignedStart('2022-03-10', '2026-11-29', 300, 40);
+    expect(start).toBe('2022-01-01');
+    expect(timeTicks(start, '2026-11-29', 300, 40).map((t) => t.date.slice(0, 4))).toEqual([
+      '2022', '2023', '2024', '2025', '2026',
+    ]);
+  });
+
+  it('con marcas por mes, el eje parte el primer día del mes de la primera sesión', () => {
+    const start = alignedStart('2021-08-08', '2022-03-04', 300, 40);
+    expect(start).toBe('2021-08-01');
+    const ticks = timeTicks(start, '2022-03-04', 300, 40);
+    expect(ticks[0]).toEqual({ date: '2021-08-01', yearly: false, showYear: true });
+  });
+
+  it('con marcas cada dos meses (enero, marzo, …, noviembre), vuelve a la marca anterior', () => {
+    const start = alignedStart('2025-12-20', '2026-11-29', 300, 40);
+    expect(start).toBe('2025-11-01');
+    expect(timeTicks(start, '2026-11-29', 300, 40).slice(0, 2).map((t) => t.date)).toEqual([
+      '2025-11-01',
+      '2026-01-01',
+    ]);
+  });
+
+  it('si la primera sesión ya cae en una marca, no cambia', () => {
+    expect(alignedStart('2026-09-01', '2026-11-29', 300, 40)).toBe('2026-09-01');
   });
 });
 

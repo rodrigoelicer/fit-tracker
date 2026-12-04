@@ -158,6 +158,7 @@ export default function ExerciseScreen() {
             <LineChart
               from={domain.from}
               to={domain.to}
+              alignStart={range === 'all'}
               points={items.map((i) => ({ date: i.point.date, value: i.value }))}
               selectedIndex={selectedIndex}
               onSelect={select}
@@ -168,6 +169,7 @@ export default function ExerciseScreen() {
             <BarChart
               from={domain.from}
               to={domain.to}
+              alignStart={range === 'all'}
               bars={items.map((i) => ({
                 date: i.point.date,
                 segments: metric.key === 'reps'

@@ -4,7 +4,16 @@ import { fontSize, useTheme } from '@/constants/theme';
 
 import { axisGutter, ChartSurface } from './chart-surface';
 import { TIME_AXIS_HEIGHT, TimeAxis } from './time-axis';
-import { BAR_MAX, barWidthFor, dayNumber, linearScale, nearestIndex, niceTicks, timeTicks } from './scale';
+import {
+  alignedStart,
+  BAR_MAX,
+  barWidthFor,
+  dayNumber,
+  linearScale,
+  nearestIndex,
+  niceTicks,
+  timeTicks,
+} from './scale';
 
 export interface BarSegment {
   value: number;
@@ -25,6 +34,11 @@ export interface BarChartProps {
   /** Primer y último día del eje X ('YYYY-MM-DD'): el periodo completo, haya o no sesiones. */
   from: string;
   to: string;
+  /**
+   * Corre el inicio del eje a la marca anterior, para que se vea el año (o el mes) de la primera
+   * sesión. Para el historial completo; en un periodo fijo el eje abarca exactamente el periodo.
+   */
+  alignStart?: boolean;
   selectedIndex: number;
   onSelect: (index: number) => void;
   formatY: (value: number) => string;
@@ -52,6 +66,7 @@ export function BarChart({
   bars,
   from,
   to,
+  alignStart = false,
   selectedIndex,
   onSelect,
   formatY,
@@ -66,7 +81,10 @@ export function BarChart({
   // El eje X es de tiempo real: cada barra va en su fecha, y los tramos sin entrenar quedan vacíos.
   const left = gutter + INSET;
   const right = (width: number) => width - PAD.right - INSET;
-  const scaleX = (width: number) => linearScale(dayNumber(from), dayNumber(to), left, right(width));
+  const start = (width: number) =>
+    alignStart ? alignedStart(from, to, right(width) - left, TICK_GAP) : from;
+  const scaleX = (width: number) =>
+    linearScale(dayNumber(start(width)), dayNumber(to), left, right(width));
   const centers = (width: number) => bars.map((bar) => dayNumber(bar.date)).map(scaleX(width));
 
   return (
@@ -80,7 +98,7 @@ export function BarChart({
         const xs = centers(width);
         const barWidth = barWidthFor(xs);
         const y = linearScale(0, max, plotBottom, PAD.top);
-        const labels = timeTicks(from, to, right(width) - left, TICK_GAP);
+        const labels = timeTicks(start(width), to, right(width) - left, TICK_GAP);
 
         return (
           <G>

@@ -3,7 +3,7 @@ import { Circle, G, Line, Path, Text as SvgText } from 'react-native-svg';
 import { fontSize, useTheme } from '@/constants/theme';
 import { axisGutter, ChartSurface } from './chart-surface';
 import { TIME_AXIS_HEIGHT, TimeAxis } from './time-axis';
-import { dayNumber, linearScale, nearestIndex, niceTicks, timeTicks } from './scale';
+import { alignedStart, dayNumber, linearScale, nearestIndex, niceTicks, timeTicks } from './scale';
 
 export interface LinePoint {
   /** 'YYYY-MM-DD'. El eje X es de tiempo real: los huecos sin entrenar se ven. */
@@ -16,6 +16,11 @@ export interface LineChartProps {
   /** Primer y último día del eje X ('YYYY-MM-DD'): el periodo completo, haya o no sesiones. */
   from: string;
   to: string;
+  /**
+   * Corre el inicio del eje a la marca anterior, para que se vea el año (o el mes) de la primera
+   * sesión. Para el historial completo; en un periodo fijo el eje abarca exactamente el periodo.
+   */
+  alignStart?: boolean;
   selectedIndex: number;
   onSelect: (index: number) => void;
   /** Texto de las marcas del eje Y, con su unidad. */
@@ -33,6 +38,7 @@ export function LineChart({
   points,
   from,
   to,
+  alignStart = false,
   selectedIndex,
   onSelect,
   formatY,
@@ -45,7 +51,11 @@ export function LineChart({
   const gutter = axisGutter(ticks.map(formatY));
   const plotBottom = height - PAD.bottom;
   const left = gutter + 6;
-  const scaleX = (width: number) => linearScale(dayNumber(from), dayNumber(to), left, width - PAD.right);
+  const plotWidth = (width: number) => width - PAD.right - left;
+  const start = (width: number) =>
+    alignStart ? alignedStart(from, to, plotWidth(width), TICK_GAP) : from;
+  const scaleX = (width: number) =>
+    linearScale(dayNumber(start(width)), dayNumber(to), left, width - PAD.right);
   const positions = (width: number) => points.map((p) => dayNumber(p.date)).map(scaleX(width));
 
   return (
@@ -59,7 +69,7 @@ export function LineChart({
         const xs = positions(width);
         const y = linearScale(min, max, plotBottom, PAD.top);
         const path = points.map((p, i) => `${i === 0 ? 'M' : 'L'}${xs[i]},${y(p.value)}`).join(' ');
-        const labels = timeTicks(from, to, width - PAD.right - left, TICK_GAP);
+        const labels = timeTicks(start(width), to, plotWidth(width), TICK_GAP);
         const selected = points[selectedIndex];
 
         return (

@@ -81,25 +81,57 @@ export interface TimeTick {
 const TICK_STEPS = [1, 2, 3, 6, 12, 24, 60, 120];
 const DAYS_PER_MONTH = 30.44;
 
+function monthIndex(iso: string): number {
+  return Number(iso.slice(0, 4)) * 12 + Number(iso.slice(5, 7)) - 1;
+}
+
+function firstOfMonth(index: number): string {
+  const year = String(Math.floor(index / 12)).padStart(4, '0');
+  return `${year}-${String((index % 12) + 1).padStart(2, '0')}-01`;
+}
+
 /**
- * Marcas del eje X para el periodo `from`–`to`, a intervalos regulares del calendario y no donde
- * haya sesiones: así un tramo sin entrenar también tiene sus marcas. Se usa el intervalo más fino
- * (1, 2, 3 o 6 meses, 1 año o más) que deje al menos `minGap` píxeles entre marcas, sobre un eje
- * de `plotWidth` píxeles.
+ * Cada cuántos meses van las marcas del eje X: el intervalo más fino (1, 2, 3 o 6 meses, 1 año o
+ * más) que deje al menos `minGap` píxeles entre marcas en un eje de `plotWidth` píxeles.
  */
-export function timeTicks(from: string, to: string, plotWidth: number, minGap: number): TimeTick[] {
+export function tickStep(from: string, to: string, plotWidth: number, minGap: number): number {
   const span = Math.max(1, dayNumber(to) - dayNumber(from));
   const pixelsPerMonth = (plotWidth / span) * DAYS_PER_MONTH;
-  const step =
-    TICK_STEPS.find((months) => months * pixelsPerMonth >= minGap) ?? TICK_STEPS[TICK_STEPS.length - 1];
+  return TICK_STEPS.find((months) => months * pixelsPerMonth >= minGap) ?? TICK_STEPS[TICK_STEPS.length - 1];
+}
+
+/**
+ * Corre el inicio del eje hacia atrás hasta la marca anterior (el 1 de enero si las marcas son
+ * por año, el primer día del mes si son por mes), para que la primera sesión quede después de una
+ * marca y su año (o su mes) se vea en el eje. Se usa en el periodo completo; en 3 meses y 1 año el
+ * eje abarca exactamente el periodo.
+ */
+export function alignedStart(from: string, to: string, plotWidth: number, minGap: number): string {
+  let start = from.slice(0, 10);
+  // Correr el inicio alarga el eje y puede pedir marcas más espaciadas: se repite hasta que cuadre.
+  for (let i = 0; i < 4; i += 1) {
+    const step = tickStep(start, to, plotWidth, minGap);
+    const index = monthIndex(from);
+    const aligned = firstOfMonth(index - (((index % step) + step) % step));
+    if (aligned === start) break;
+    start = aligned;
+  }
+  return start;
+}
+
+/**
+ * Marcas del eje X para el periodo `from`–`to`, a intervalos regulares del calendario y no donde
+ * haya sesiones: así un tramo sin entrenar también tiene sus marcas (ver `tickStep`).
+ */
+export function timeTicks(from: string, to: string, plotWidth: number, minGap: number): TimeTick[] {
+  const step = tickStep(from, to, plotWidth, minGap);
   const yearly = step >= 12;
 
   const dates: string[] = [];
-  const last = Number(to.slice(0, 4)) * 12 + Number(to.slice(5, 7)) - 1;
-  for (let index = Number(from.slice(0, 4)) * 12 + Number(from.slice(5, 7)) - 1; index <= last; index += 1) {
+  const last = monthIndex(to);
+  for (let index = monthIndex(from); index <= last; index += 1) {
     if (index % step !== 0) continue;
-    const year = String(Math.floor(index / 12)).padStart(4, '0');
-    const date = `${year}-${String((index % 12) + 1).padStart(2, '0')}-01`;
+    const date = firstOfMonth(index);
     if (date >= from.slice(0, 10) && date <= to.slice(0, 10)) dates.push(date);
   }
   // Un periodo corto puede no contener ningún comienzo de mes: se marca su inicio.

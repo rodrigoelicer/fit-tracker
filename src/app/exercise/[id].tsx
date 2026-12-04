@@ -13,6 +13,7 @@ import {
   type ChartRange,
 } from '@/components/stats/chart-range';
 import { buildMetrics, describeSession, repSegments } from '@/components/stats/exercise-metrics';
+import { buildTiles } from '@/components/stats/exercise-tiles';
 import { IconButton } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Icon } from '@/components/ui/icon';
@@ -22,72 +23,9 @@ import { Txt } from '@/components/ui/txt';
 import { radius, spacing, touchTarget, useTheme } from '@/constants/theme';
 import { useQuery, useWrite } from '@/db/hooks';
 import { adjustExerciseRest, getExercise, REST_SECONDS_MAX, updateExercise } from '@/db/repo';
-import { getExerciseSeries, type ExerciseSessionPoint } from '@/db/stats';
-import type { Exercise } from '@/db/types';
+import { getExerciseSeries } from '@/db/stats';
 import { formatDayAuto, formatDayWithYear, todayIso } from '@/domain/dates';
-import {
-  formatClock,
-  formatDistance,
-  formatDuration,
-  formatNumber,
-  formatPace,
-  formatWeight,
-} from '@/domain/format';
-
-interface Tile {
-  label: string;
-  value: string;
-  note?: string;
-}
-
-function maxOf(values: (number | null)[]): number | null {
-  const present = values.filter((v): v is number => v !== null);
-  return present.length ? Math.max(...present) : null;
-}
-
-function buildTiles(exercise: Exercise, series: ExerciseSessionPoint[]): Tile[] {
-  const sessions: Tile = { label: 'Workouts', value: String(series.length) };
-  const last = series[series.length - 1];
-
-  if (exercise.kind === 'timed') {
-    const best = maxOf(series.map((p) => p.bestDurationS));
-    return [{ label: 'Best time', value: best === null ? '–' : formatDuration(best) }, sessions];
-  }
-  if (exercise.kind === 'cardio') {
-    const farthest = maxOf(series.map((p) => (p.distanceKm > 0 ? p.distanceKm : null)));
-    const total = series.reduce((sum, p) => sum + p.distanceKm, 0);
-    const paces = series.flatMap((p) => (p.paceSPerKm === null ? [] : [p.paceSPerKm]));
-    const tiles: Tile[] = [
-      { label: 'Longest distance', value: farthest === null ? '–' : formatDistance(farthest) },
-      { label: 'Total', value: formatDistance(total) },
-    ];
-    if (paces.length) tiles.push({ label: 'Best pace', value: formatPace(Math.min(...paces)) });
-    return [...tiles, sessions];
-  }
-  if (exercise.usesWeight) {
-    const top = maxOf(series.map((p) => p.topWeightKg));
-    const firstReached = series.find((p) => p.topWeightKg === top);
-    return [
-      {
-        label: 'Max weight',
-        value: top === null ? '–' : formatWeight(top),
-        note: firstReached ? formatDayAuto(firstReached.date) : undefined,
-      },
-      {
-        label: 'Last workout',
-        value: last?.topWeightKg == null ? '–' : formatWeight(last.topWeightKg),
-      },
-      sessions,
-    ];
-  }
-  const bestSet = maxOf(series.map((p) => p.bestReps));
-  const bestSession = maxOf(series.map((p) => p.reps));
-  return [
-    { label: 'Best set', value: bestSet === null ? '–' : formatNumber(bestSet) },
-    { label: 'Most reps in a workout', value: bestSession === null ? '–' : formatNumber(bestSession) },
-    sessions,
-  ];
-}
+import { formatClock } from '@/domain/format';
 
 export default function ExerciseScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -140,18 +78,45 @@ export default function ExerciseScreen() {
       <Stack.Screen options={{ title: exercise.name }} />
 
       <View style={styles.tiles}>
-        {buildTiles(exercise, series).map((tile) => (
-          <View
-            key={tile.label}
-            style={[styles.tile, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-            <Txt variant="heading" tabular>
-              {tile.value}
-            </Txt>
-            <Txt variant="caption" color="textSecondary">
-              {tile.note ? `${tile.label} · ${tile.note}` : tile.label}
-            </Txt>
-          </View>
-        ))}
+        {buildTiles(exercise, series, today).map((tile) => {
+          const workoutId = tile.workoutId;
+          const content = (
+            <View style={styles.tileText}>
+              <Txt variant="heading" tabular>
+                {tile.value}
+              </Txt>
+              <Txt variant="caption" color="textSecondary">
+                {tile.label}
+              </Txt>
+              {tile.date ? (
+                <Txt variant="caption" color="textMuted">
+                  {tile.date}
+                </Txt>
+              ) : null}
+            </View>
+          );
+          const tileStyle = [styles.tile, { backgroundColor: colors.surface, borderColor: colors.border }];
+          if (workoutId === undefined) {
+            return (
+              <View key={tile.label} style={tileStyle}>
+                {content}
+              </View>
+            );
+          }
+          return (
+            <Pressable
+              key={tile.label}
+              accessibilityRole="button"
+              accessibilityLabel={`${tile.label} ${tile.value}, ${tile.date ?? ''}, open workout`}
+              onPress={() =>
+                router.push({ pathname: '/workout/[id]', params: { id: String(workoutId) } })
+              }
+              style={({ pressed }) => [tileStyle, pressed && styles.pressed]}>
+              {content}
+              <Icon name="chevron_right" color="textMuted" />
+            </Pressable>
+          );
+        })}
       </View>
 
       <Card>
@@ -346,8 +311,11 @@ const styles = StyleSheet.create({
     borderRadius: radius.lg,
     borderWidth: StyleSheet.hairlineWidth,
     padding: spacing.lg,
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: spacing.xs,
   },
+  tileText: { flex: 1, gap: 2 },
   ranges: { flexDirection: 'row', gap: spacing.sm },
   range: {
     minHeight: 36,

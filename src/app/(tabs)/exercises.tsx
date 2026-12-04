@@ -6,7 +6,7 @@ import { groupExercises, summaryCaption } from '@/components/exercises/exercise-
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { GroupRow } from '@/components/ui/group-row';
-import { Icon } from '@/components/ui/icon';
+import { OpenArrow } from '@/components/ui/icon';
 import { Screen } from '@/components/ui/screen';
 import { Txt } from '@/components/ui/txt';
 import { fontSize, radius, spacing, touchTarget, useTheme } from '@/constants/theme';
@@ -97,7 +97,7 @@ export default function ExercisesScreen() {
                         {summaryCaption(summary)}
                       </Txt>
                     </View>
-                    <Icon name="chevron_right" color="textMuted" />
+                    <OpenArrow />
                   </Pressable>
                 ))}
               </Card>

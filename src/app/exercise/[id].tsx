@@ -16,7 +16,7 @@ import { buildMetrics, describeSession, repSegments } from '@/components/stats/e
 import { buildTiles } from '@/components/stats/exercise-tiles';
 import { IconButton } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { Icon } from '@/components/ui/icon';
+import { OpenArrow } from '@/components/ui/icon';
 import { Screen } from '@/components/ui/screen';
 import { Segmented } from '@/components/ui/segmented';
 import { Txt } from '@/components/ui/txt';
@@ -113,7 +113,7 @@ export default function ExerciseScreen() {
               }
               style={({ pressed }) => [tileStyle, pressed && styles.pressed]}>
               {content}
-              <Icon name="chevron_right" color="textMuted" />
+              <OpenArrow />
             </Pressable>
           );
         })}
@@ -293,7 +293,7 @@ export default function ExerciseScreen() {
                     {describeSession(exercise, point)}
                   </Txt>
                 </View>
-                <Icon name="chevron_right" color="textMuted" />
+                <OpenArrow />
               </Pressable>
             ))}
           </Card>

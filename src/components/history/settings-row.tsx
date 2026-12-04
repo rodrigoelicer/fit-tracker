@@ -1,6 +1,6 @@
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
-import { Icon, type IconName } from '@/components/ui/icon';
+import { Icon, OpenArrow, type IconName } from '@/components/ui/icon';
 import { Txt } from '@/components/ui/txt';
 import { spacing, touchTarget, useTheme } from '@/constants/theme';
 
@@ -31,7 +31,7 @@ export function SettingsRow({ icon, title, description, onPress, busy }: Setting
       {busy ? (
         <ActivityIndicator color={colors.textMuted} />
       ) : (
-        <Icon name="chevron_right" size={24} color="textMuted" />
+        <OpenArrow />
       )}
     </Pressable>
   );

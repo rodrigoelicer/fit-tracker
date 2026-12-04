@@ -2,6 +2,7 @@ import { useRouter } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Card } from '@/components/ui/card';
+import { OpenArrow } from '@/components/ui/icon';
 import { Txt } from '@/components/ui/txt';
 import { spacing, touchTarget } from '@/constants/theme';
 import { useQuery } from '@/db/hooks';
@@ -38,6 +39,7 @@ function Row({ event, onPress }: { event: RecordEvent; onPress: () => void }) {
           {`prev ${formatRecordValue(event.metric, event.previous)}`}
         </Txt>
       </View>
+      <OpenArrow />
     </Pressable>
   );
 }
@@ -70,10 +72,9 @@ const styles = StyleSheet.create({
     minHeight: touchTarget,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
     gap: spacing.md,
   },
   pressed: { opacity: 0.7 },
-  main: { flexShrink: 1 },
+  main: { flex: 1 },
   values: { alignItems: 'flex-end' },
 });

@@ -247,6 +247,7 @@ export function ConsistencyHeatmap({ weeks = 18 }: { weeks?: number }) {
                 <Button
                   title="View workout"
                   variant="ghost"
+                  opens
                   style={styles.open}
                   onPress={() =>
                     router.push({

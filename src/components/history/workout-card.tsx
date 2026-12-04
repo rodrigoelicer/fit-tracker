@@ -2,6 +2,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { RecordBadge } from '@/components/stats/record-badge';
 import { Card } from '@/components/ui/card';
+import { OpenArrow } from '@/components/ui/icon';
 import { Txt } from '@/components/ui/txt';
 import { spacing } from '@/constants/theme';
 import type { RecordMetric } from '@/db/records';
@@ -27,6 +28,9 @@ export function WorkoutCard({ workout, records, onPress }: WorkoutCardProps) {
             {workout.title}
           </Txt>
         ) : null}
+        <View style={styles.arrow}>
+          <OpenArrow />
+        </View>
       </View>
       {workout.exercises.map((item) => {
         const done = item.sets.filter((set) => set.done);
@@ -62,7 +66,8 @@ export function WorkoutCard({ workout, records, onPress }: WorkoutCardProps) {
 }
 
 const styles = StyleSheet.create({
-  titleRow: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.sm },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  arrow: { marginLeft: 'auto' },
   title: { flexShrink: 1 },
   // Cada ejercicio en dos líneas: el nombre y, debajo, sus series. El resumen es largo (lleva
   // escritas las series y las repeticiones) y así queda siempre en el mismo lugar.

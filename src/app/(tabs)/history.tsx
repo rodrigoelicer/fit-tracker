@@ -77,6 +77,7 @@ export default function HistoryScreen() {
           <Button
             title="Import from a file"
             icon="upload_file"
+            opens
             onPress={() => router.push('/settings/import-file')}
           />
         </View>

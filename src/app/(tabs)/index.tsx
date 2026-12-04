@@ -104,6 +104,7 @@ export default function TrainScreen() {
               <Button
                 title="Import from a file"
                 icon="upload_file"
+                opens
                 onPress={() => go('/settings/import-file')}
               />
             </Card>

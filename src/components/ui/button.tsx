@@ -2,7 +2,7 @@ import { ActivityIndicator, Pressable, StyleSheet, type StyleProp, type ViewStyl
 
 import { type ColorName, radius, spacing, touchTarget, useTheme } from '@/constants/theme';
 
-import { Icon, type IconName } from './icon';
+import { Icon, OpenArrow, type IconName } from './icon';
 import { Txt } from './txt';
 
 export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger';
@@ -14,6 +14,8 @@ export interface ButtonProps {
   /** `lg` para la acción principal de la pantalla (por ejemplo "Hecho"). */
   size?: 'md' | 'lg';
   icon?: IconName;
+  /** El botón solo lleva a otra pantalla: termina con la flecha de abrir. */
+  opens?: boolean;
   disabled?: boolean;
   loading?: boolean;
   style?: StyleProp<ViewStyle>;
@@ -25,6 +27,7 @@ export function Button({
   variant = 'primary',
   size = 'md',
   icon,
+  opens,
   disabled,
   loading,
   style,
@@ -67,6 +70,7 @@ export function Button({
           <Txt variant="bodyStrong" color={foreground[variant]}>
             {title}
           </Txt>
+          {opens ? <OpenArrow size={20} color={foreground[variant]} /> : null}
         </>
       )}
     </Pressable>

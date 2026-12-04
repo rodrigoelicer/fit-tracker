@@ -24,3 +24,12 @@ export function Icon({ name, size = 24, color = 'text', style }: IconProps) {
     />
   );
 }
+
+/**
+ * La flecha de "abre otra pantalla". La llevan, a la derecha, todas las filas, tarjetas y botones
+ * que llevan a otra vista (una sesión, un ejercicio, un ajuste), para que se sepa qué se puede
+ * abrir antes de tocarlo.
+ */
+export function OpenArrow({ color = 'textMuted', size = 24 }: { color?: ColorName; size?: number }) {
+  return <Icon name="chevron_right" size={size} color={color} />;
+}

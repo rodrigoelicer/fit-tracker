@@ -373,7 +373,12 @@ export default function ImportFileScreen() {
   return (
     <Screen
       footer={
-        <Button title="View history" size="lg" onPress={() => router.dismissTo('/history')} />
+        <Button
+          title="View history"
+          size="lg"
+          opens
+          onPress={() => router.dismissTo('/history')}
+        />
       }>
       <Txt variant="title">{restored ? 'Backup restored' : 'Import complete'}</Txt>
       {restored ? (

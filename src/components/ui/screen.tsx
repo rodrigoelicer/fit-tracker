@@ -1,3 +1,4 @@
+import { usePathname } from 'expo-router';
 import { HeaderHeightContext } from 'expo-router/react-navigation';
 import { useContext, useEffect, useState } from 'react';
 import {
@@ -12,7 +13,9 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { RestTimerMini } from '@/components/session/rest-timer-mini';
 import { spacing, useTheme } from '@/constants/theme';
+import { useHasRestTimer } from '@/services/rest-timer';
 
 import { Txt } from './txt';
 
@@ -30,12 +33,18 @@ export interface ScreenProps {
   titleRight?: React.ReactNode;
   /** false para pantallas que traen su propia lista con scroll (FlatList, SectionList). */
   scroll?: boolean;
-  /** Barra fija abajo, fuera del scroll (acción principal, temporizador). */
+  /**
+   * Barra fija abajo, fuera del scroll (acción principal, temporizador). Sin ella, mientras corre un
+   * descanso va ahí la versión chica del temporizador.
+   */
   footer?: React.ReactNode;
   /** Referencia al scroll de la pantalla, para desplazarlo desde afuera (`scrollTo`). */
   scrollRef?: React.RefObject<ScreenScrollView | null>;
   contentStyle?: StyleProp<ViewStyle>;
 }
+
+/** Pantallas que muestran el descanso a su manera (la sesión) o están encima de ella. */
+const SCREENS_WITHOUT_REST_MINI = new Set(['/session', '/exercise-picker']);
 
 /** Contenedor de toda pantalla: fondo, márgenes, zona segura y scroll. */
 export function Screen({
@@ -43,11 +52,16 @@ export function Screen({
   title,
   titleRight,
   scroll = true,
-  footer,
+  footer: ownFooter,
   scrollRef,
   contentStyle,
 }: ScreenProps) {
   const { colors } = useTheme();
+  const hasRestTimer = useHasRestTimer();
+  const pathname = usePathname();
+  const footer =
+    ownFooter ??
+    (hasRestTimer && !SCREENS_WITHOUT_REST_MINI.has(pathname) ? <RestTimerMini /> : undefined);
   const insets = useSafeAreaInsets();
   // Con el teclado abierto, Android informa su alto como margen inferior. De subir el contenido ya
   // se encarga KeyboardAvoidingView (más abajo); si además se sumara ese margen, subiría el doble.
@@ -109,7 +123,8 @@ export function Screen({
             {
               backgroundColor: colors.surface,
               borderTopColor: colors.border,
-              paddingBottom: bottomInset + spacing.md,
+              // En las pestañas la barra de pestañas ya queda debajo, sobre la del sistema.
+              paddingBottom: (title ? 0 : bottomInset) + spacing.md,
             },
           ]}>
           {footer}

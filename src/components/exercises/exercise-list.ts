@@ -6,7 +6,7 @@ import type { NewExercise } from '@/db/repo';
 import type { ExerciseSummary } from '@/db/stats';
 import type { Exercise, ExerciseCategory } from '@/db/types';
 import { normalizeName } from '@/domain/catalog';
-import { formatDayAuto, todayIso } from '@/domain/dates';
+import { addDays, formatDayAuto, todayIso } from '@/domain/dates';
 
 export type NewExerciseType = Omit<NewExercise, 'name' | 'restSeconds'>;
 
@@ -63,6 +63,41 @@ export function filterExercises(summaries: ExerciseSummary[], query = ''): Exerc
   const wanted = normalizeName(query);
   if (!wanted) return summaries;
   return summaries.filter((summary) => normalizeName(summary.exercise.name).includes(wanted));
+}
+
+/** Cuántos días atrás cuenta un ejercicio como reciente en la lista de Progress. */
+export const RECENT_EXERCISE_DAYS = 90;
+
+export interface ExerciseListView {
+  rows: ExerciseSummary[];
+  /** Cuántos quedan escondidos por antiguos (para "Show all"); 0 si se ven todos. */
+  hidden: number;
+  /** Se ven todos pero se pueden volver a esconder los antiguos ("Show recent only"). */
+  canCollapse: boolean;
+}
+
+/**
+ * Qué muestra la lista de ejercicios de Progress. Sin búsqueda, solo los hechos en los últimos 90
+ * días, salvo que se pidan todos: los de hace años (de otro gimnasio) llenaban la lista. Al buscar
+ * se busca en todos. Si no hay ninguno reciente (una pausa larga), se muestran todos.
+ */
+export function exerciseListView(
+  summaries: ExerciseSummary[],
+  query: string,
+  showAll: boolean,
+  today = todayIso(),
+  days = RECENT_EXERCISE_DAYS,
+): ExerciseListView {
+  if (normalizeName(query)) {
+    return { rows: filterExercises(summaries, query), hidden: 0, canCollapse: false };
+  }
+  const since = addDays(today, -days);
+  const recent = summaries.filter((summary) => summary.lastDate !== null && summary.lastDate >= since);
+  if (recent.length === 0 || recent.length === summaries.length) {
+    return { rows: summaries, hidden: 0, canCollapse: false };
+  }
+  if (showAll) return { rows: summaries, hidden: 0, canCollapse: true };
+  return { rows: recent, hidden: summaries.length - recent.length, canCollapse: false };
 }
 
 /**

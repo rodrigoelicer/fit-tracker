@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { RecordBadge } from '@/components/stats/record-badge';
-import { IconButton } from '@/components/ui/button';
+import { Button, IconButton } from '@/components/ui/button';
 import { OpenArrow } from '@/components/ui/icon';
 import { Txt } from '@/components/ui/txt';
 import { fontSize, spacing, touchTarget, useTheme } from '@/constants/theme';
@@ -11,7 +11,7 @@ import { useQuery } from '@/db/hooks';
 import { listRecordEvents } from '@/db/records';
 import { getLastSessionValues, listExerciseSummaries } from '@/db/stats';
 
-import { filterExercises } from './exercise-list';
+import { exerciseListView } from './exercise-list';
 import { lastSessionValue, recentRecordMetrics } from './exercise-value';
 
 /** Alto mínimo de una fila de la lista: un poco más que lo que se toca, para que respire. */
@@ -27,6 +27,8 @@ export function ExercisesSection() {
   const { colors } = useTheme();
   const [searching, setSearching] = useState(false);
   const [query, setQuery] = useState('');
+  // Los antiguos (sin hacer en 90 días) quedan escondidos hasta pedirlos.
+  const [showAll, setShowAll] = useState(false);
   // Todo en una sola consulta: un valor por ejercicio, no una consulta por fila.
   const { data } = useQuery(async (db) => ({
     summaries: await listExerciseSummaries(db, 'recent'),
@@ -34,7 +36,8 @@ export function ExercisesSection() {
     records: recentRecordMetrics(await listRecordEvents(db)),
   }));
 
-  const rows = data ? filterExercises(data.summaries, query) : [];
+  const view = data ? exerciseListView(data.summaries, query, showAll) : null;
+  const rows = view?.rows ?? [];
 
   const toggleSearch = () => {
     // Cerrar la búsqueda también la borra: un filtro escondido dejaría la lista incompleta sin aviso.
@@ -108,6 +111,15 @@ export function ExercisesSection() {
           </Pressable>
         );
       })}
+
+      {view && (view.hidden > 0 || view.canCollapse) ? (
+        <Button
+          title={view.hidden > 0 ? `Show all ${data?.summaries.length ?? ''}` : 'Show recent only'}
+          variant="ghost"
+          onPress={() => setShowAll(view.hidden > 0)}
+          style={styles.more}
+        />
+      ) : null}
     </View>
   );
 }
@@ -131,4 +143,6 @@ const styles = StyleSheet.create({
   name: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   nameText: { flexShrink: 1 },
   pressed: { opacity: 0.7 },
+  // Alineado con los nombres de la lista, sin el relleno del botón.
+  more: { alignSelf: 'flex-start', paddingHorizontal: 0 },
 });

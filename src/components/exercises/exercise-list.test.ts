@@ -6,6 +6,7 @@ import type { ExerciseCategory } from '@/db/types';
 import {
   categoryTitle,
   cleanExerciseName,
+  exerciseListView,
   exerciseType,
   filterExercises,
   findSameName,
@@ -51,6 +52,41 @@ describe('filterExercises', () => {
 
   it('no devuelve nada cuando nada coincide', () => {
     expect(filterExercises(all, 'bench')).toEqual([]);
+  });
+});
+
+describe('exerciseListView', () => {
+  const at = (name: string, lastDate: string | null) => ({ ...summary(name, 'fuerza', 1), lastDate });
+  const all = [
+    at('Dumbbell curl', '2026-12-01'),
+    at('Pull ups', '2026-09-10'),
+    at('Seated leg press', '2022-05-04'),
+    at('Plank', null),
+  ];
+  const today = '2026-12-05';
+
+  it('sin búsqueda, solo los de los últimos 90 días, y cuántos quedan escondidos', () => {
+    const view = exerciseListView(all, '', false, today);
+    expect(names(view.rows)).toEqual(['Dumbbell curl', 'Pull ups']);
+    expect(view).toMatchObject({ hidden: 2, canCollapse: false });
+  });
+
+  it('pidiendo todos se ven todos, y se pueden volver a esconder', () => {
+    const view = exerciseListView(all, '', true, today);
+    expect(names(view.rows)).toEqual(['Dumbbell curl', 'Pull ups', 'Seated leg press', 'Plank']);
+    expect(view).toMatchObject({ hidden: 0, canCollapse: true });
+  });
+
+  it('al buscar se busca en todos, también en los antiguos', () => {
+    const view = exerciseListView(all, 'press', false, today);
+    expect(names(view.rows)).toEqual(['Seated leg press']);
+    expect(view).toMatchObject({ hidden: 0, canCollapse: false });
+  });
+
+  it('sin ninguno reciente (una pausa larga) se ven todos, sin botón', () => {
+    const view = exerciseListView(all, '', false, '2027-12-05');
+    expect(view.rows).toHaveLength(4);
+    expect(view).toMatchObject({ hidden: 0, canCollapse: false });
   });
 });
 

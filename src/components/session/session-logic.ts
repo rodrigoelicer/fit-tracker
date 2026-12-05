@@ -79,6 +79,46 @@ export function setsToRetarget(
   );
 }
 
+export interface PlannedUpdate {
+  setId: number;
+  values: SetValues;
+}
+
+/**
+ * Cambios a las series planificadas al confirmar `current` con `values`. Al darla por hecha, la
+ * siguiente del mismo ejercicio (la que abre el editor después, según `nextPlanned`) parte con los
+ * mismos valores: peso, reps, reps con banda, tiempo y distancia; se pueden cambiar antes de
+ * confirmarla. Las demás series que seguían con el peso viejo pasan al nuevo (`setsToRetarget`).
+ * Si lo que sigue es de otro ejercicio, o se está corrigiendo una serie ya hecha, no se copia nada.
+ */
+export function plannedUpdatesOnConfirm(
+  workout: WorkoutDetail,
+  entry: WorkoutExerciseDetail,
+  current: SetRow,
+  values: SetValues,
+): PlannedUpdate[] {
+  const next = current.done ? null : nextPlanned(workout, current);
+  const carry = next && next.entry.id === entry.id ? next.set : null;
+  const updates: PlannedUpdate[] = [];
+  if (carry) {
+    updates.push({
+      setId: carry.id,
+      values: {
+        weightKg: values.weightKg ?? null,
+        reps: values.reps ?? null,
+        bandReps: values.bandReps ?? null,
+        durationS: values.durationS ?? null,
+        distanceKm: values.distanceKm ?? null,
+      },
+    });
+  }
+  for (const other of setsToRetarget(entry, current, values)) {
+    if (other.id === carry?.id) continue;
+    updates.push({ setId: other.id, values: { weightKg: values.weightKg ?? null } });
+  }
+  return updates;
+}
+
 /** Las repeticiones escritas a mano se guardan enteras o con media: 10.5 queda, 10.3 pasa a 10.5. */
 export function toHalfReps(value: number): number {
   return Math.round(value * 2) / 2;

@@ -18,9 +18,9 @@ import {
   INITIAL_FOCUS,
   nextPlanned,
   plannedSets,
+  plannedUpdatesOnConfirm,
   resolveFocus,
   revealOffset,
-  setsToRetarget,
   type FocusRequest,
 } from '@/components/session/session-logic';
 import { Button } from '@/components/ui/button';
@@ -259,7 +259,7 @@ export default function SessionScreen() {
     const record =
       !correcting && completesRecord(entry, set, values, data.bests[entry.exerciseId] ?? null);
     if (!record) lightHaptic();
-    const retarget = setsToRetarget(entry, set, values);
+    const updates = plannedUpdatesOnConfirm(workout, entry, set, values);
     const next = correcting ? null : nextPlanned(workout, set);
     const returnTo = focus.returnTo;
     const ok = await focusWrite(
@@ -275,8 +275,8 @@ export default function SessionScreen() {
         } else {
           await completeSet(db, set.id, values);
         }
-        for (const other of retarget) {
-          await updateSet(db, other.id, { weightKg: values.weightKg ?? null });
+        for (const update of updates) {
+          await updateSet(db, update.setId, update.values);
         }
       },
       "Couldn't save the set",

@@ -10,6 +10,7 @@ import {
   INITIAL_FOCUS,
   nextPlanned,
   plannedSets,
+  plannedUpdatesOnConfirm,
   recordMarks,
   resolveFocus,
   revealOffset,
@@ -158,6 +159,92 @@ describe('setsToRetarget', () => {
     expect(setsToRetarget(timed, hang[0], { weightKg: 7.5, durationS: 30 }).map((s) => s.id)).toEqual([
       hang[1].id,
     ]);
+  });
+});
+
+describe('plannedUpdatesOnConfirm', () => {
+  it('la siguiente serie del ejercicio parte con el peso y las reps de la recién hecha', () => {
+    // La última vez: 10 kg x 10, 10, 8. Hoy la primera sale con 12 kg x 9.
+    const sets = [
+      makeSet({ weightKg: 10, reps: 10 }),
+      makeSet({ weightKg: 10, reps: 10 }),
+      makeSet({ weightKg: 10, reps: 8 }),
+    ];
+    const entry = makeEntry({}, sets);
+    const workout = makeWorkout([entry]);
+    expect(plannedUpdatesOnConfirm(workout, entry, sets[0], { weightKg: 12, reps: 9 })).toEqual([
+      {
+        setId: sets[1].id,
+        values: { weightKg: 12, reps: 9, bandReps: null, durationS: null, distanceKm: null },
+      },
+      // La de más allá solo recibe el peso nuevo, como antes.
+      { setId: sets[2].id, values: { weightKg: 12 } },
+    ]);
+  });
+
+  it('copia aunque no cambie nada respecto de lo planificado', () => {
+    const sets = [makeSet({ weightKg: 10, reps: 10 }), makeSet({ weightKg: 10, reps: 8 })];
+    const entry = makeEntry({}, sets);
+    const workout = makeWorkout([entry]);
+    expect(plannedUpdatesOnConfirm(workout, entry, sets[0], { weightKg: 10, reps: 10 })).toEqual([
+      {
+        setId: sets[1].id,
+        values: { weightKg: 10, reps: 10, bandReps: null, durationS: null, distanceKm: null },
+      },
+    ]);
+  });
+
+  it('en pull ups copia las reps con banda y el peso agregado, también si se quita', () => {
+    const sets = [makeSet({ reps: 6, bandReps: 3 }), makeSet({ reps: 8 })];
+    const entry = makeEntry({ usesWeight: false, usesBand: true }, sets);
+    const workout = makeWorkout([entry]);
+    expect(plannedUpdatesOnConfirm(workout, entry, sets[0], { reps: 5, bandReps: 4 })).toEqual([
+      {
+        setId: sets[1].id,
+        values: { weightKg: null, reps: 5, bandReps: 4, durationS: null, distanceKm: null },
+      },
+    ]);
+
+    const weighted = [makeSet({ weightKg: 10, reps: 8 }), makeSet({ weightKg: 10, reps: 8 })];
+    const pullUps = makeEntry({ usesWeight: false }, weighted);
+    expect(
+      plannedUpdatesOnConfirm(makeWorkout([pullUps]), pullUps, weighted[0], {
+        weightKg: null,
+        reps: 8,
+      }),
+    ).toEqual([
+      {
+        setId: weighted[1].id,
+        values: { weightKg: null, reps: 8, bandReps: null, durationS: null, distanceKm: null },
+      },
+    ]);
+  });
+
+  it('copia a la serie que abre el editor después: una anterior si la hecha era la última', () => {
+    const sets = [makeSet({ reps: 10 }), makeSet({ reps: 10, done: true }), makeSet({ reps: 10 })];
+    const entry = makeEntry({ usesWeight: false }, sets);
+    const workout = makeWorkout([entry]);
+    expect(
+      plannedUpdatesOnConfirm(workout, entry, sets[2], { reps: 12 }).map((u) => u.setId),
+    ).toEqual([sets[0].id]);
+  });
+
+  it('no copia nada a otro ejercicio ni al corregir una serie hecha', () => {
+    const sets = [makeSet({ weightKg: 10, reps: 10 })];
+    const entry = makeEntry({}, sets);
+    const other = makeEntry({}, [makeSet({ weightKg: 20, reps: 5 })]);
+    const workout = makeWorkout([entry, other]);
+    expect(plannedUpdatesOnConfirm(workout, entry, sets[0], { weightKg: 12, reps: 10 })).toEqual([]);
+
+    const corrected = [makeSet({ weightKg: 10, reps: 10, done: true }), makeSet({ weightKg: 10, reps: 8 })];
+    const correcting = makeEntry({}, corrected);
+    // Al corregir solo se arrastra el peso, como antes; las reps de la planificada se quedan.
+    expect(
+      plannedUpdatesOnConfirm(makeWorkout([correcting]), correcting, corrected[0], {
+        weightKg: 12,
+        reps: 6,
+      }),
+    ).toEqual([{ setId: corrected[1].id, values: { weightKg: 12 } }]);
   });
 });
 

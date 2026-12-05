@@ -145,12 +145,21 @@ export async function getMonthComparison(
   const cur = await totalsForRange(db, current);
   const prev = await totalsForRange(db, previous);
 
-  const lines: ComparisonLine[] = [
-    { key: 'days', label: 'Days trained', unit: 'días', current: cur.days, previous: prev.days },
-  ];
+  // Orden de la tabla: días, cardio (lo que más se mira después de los días), volumen y las reps
+  // de los ejercicios con el peso del cuerpo.
+  const daysLine: ComparisonLine = {
+    key: 'days',
+    label: 'Days trained',
+    unit: 'días',
+    current: cur.days,
+    previous: prev.days,
+  };
+  const volumeLines: ComparisonLine[] = [];
+  const repLines: ComparisonLine[] = [];
+  const cardioLines: ComparisonLine[] = [];
 
   if (cur.volume > 0 || prev.volume > 0) {
-    lines.push({
+    volumeLines.push({
       key: 'volume',
       label: 'Volume lifted',
       unit: 'kg',
@@ -175,7 +184,7 @@ export async function getMonthComparison(
     .slice(0, 2);
   // Con banda o sin ella, la línea suma solo las repeticiones sin ayuda.
   for (const { exercise } of bodyweight) {
-    lines.push({
+    repLines.push({
       key: `reps:${exercise.id}`,
       label: exercise.name,
       unit: 'reps',
@@ -191,7 +200,7 @@ export async function getMonthComparison(
     const distCur = c?.distanceKm ?? 0;
     const distPrev = p?.distanceKm ?? 0;
     if (distCur > 0 || distPrev > 0) {
-      lines.push({
+      cardioLines.push({
         key: `km:${exercise.id}`,
         label: exercise.name,
         unit: 'km',
@@ -199,7 +208,7 @@ export async function getMonthComparison(
         previous: round2(distPrev),
       });
     } else if ((c?.durationS ?? 0) > 0 || (p?.durationS ?? 0) > 0) {
-      lines.push({
+      cardioLines.push({
         key: `min:${exercise.id}`,
         label: exercise.name,
         unit: 'min',
@@ -209,6 +218,7 @@ export async function getMonthComparison(
     }
   }
 
+  const lines = [daysLine, ...cardioLines, ...volumeLines, ...repLines];
   return { month: monthKey(monthIso), current, previous, partial, lines };
 }
 

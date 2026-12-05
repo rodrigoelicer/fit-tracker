@@ -3,10 +3,10 @@ import { describe, expect, it } from 'vitest';
 import { columnTitles, differenceText, tableLabel, tableNumber } from './month-table';
 
 describe('tableLabel', () => {
-  it('pone la unidad en la etiqueta, y los días van sin ella', () => {
+  it('pone la unidad en la etiqueta; los días y las reps van sin ella', () => {
     expect(tableLabel({ key: 'days', label: 'Days trained', unit: 'días' })).toBe('Days trained');
     expect(tableLabel({ key: 'volume', label: 'Volume lifted', unit: 'kg' })).toBe('Volume (kg)');
-    expect(tableLabel({ key: 'reps:3', label: 'Pull ups', unit: 'reps' })).toBe('Pull ups (reps)');
+    expect(tableLabel({ key: 'reps:3', label: 'Pull ups', unit: 'reps' })).toBe('Pull ups');
     expect(tableLabel({ key: 'km:7', label: 'Running', unit: 'km' })).toBe('Running (km)');
     expect(tableLabel({ key: 'min:8', label: 'Indoor cycling', unit: 'min' })).toBe('Indoor cycling (min)');
   });

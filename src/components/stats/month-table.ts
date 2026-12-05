@@ -7,10 +7,11 @@ import { monthName } from '@/domain/dates';
 
 /**
  * La etiqueta de una línea con su unidad entre paréntesis, así las columnas llevan solo números y
- * se pueden comparar: "Volume (kg)", "Pull ups (reps)", "Running (km)". Los días no la necesitan.
+ * se pueden comparar: "Volume (kg)", "Running (km)". Los días y las reps no la llevan: "Pull ups 77"
+ * ya se lee como repeticiones.
  */
 export function tableLabel(line: Pick<ComparisonLine, 'key' | 'label' | 'unit'>): string {
-  if (line.unit === 'días') return line.label;
+  if (line.unit === 'días' || line.unit === 'reps') return line.label;
   const name = line.key === 'volume' ? 'Volume' : line.label;
   return `${name} (${line.unit})`;
 }

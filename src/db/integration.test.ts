@@ -35,10 +35,10 @@ describe.skipIf(REAL_NOTES === null)('historial real importado', () => {
       comparison.lines.map((line) => [line.label, line.unit, line.current, line.previous]),
     ).toEqual([
       ['Days trained', 'días', 15, 16],
+      ['Running', 'km', 21.4, 18],
       ['Volume lifted', 'kg', 6115.5, 4882],
       ['Pull ups', 'reps', 77, 138],
       ['Push ups', 'reps', 97, 92],
-      ['Running', 'km', 21.4, 18],
     ]);
   });
 
@@ -128,6 +128,6 @@ describe.skipIf(REAL_NOTES === null)('historial real importado', () => {
     expect(summarizeSets(today.exercises[0].sets, today.exercises[0].exercise)).toBe('1 set · 12 reps · 10 kg');
     const comparison = await getMonthComparison(db, TODAY, TODAY);
     expect(comparison.lines[0]).toMatchObject({ current: 16, previous: 16 });
-    expect(comparison.lines[1]).toMatchObject({ current: 6235.5 });
+    expect(comparison.lines.find((line) => line.key === 'volume')).toMatchObject({ current: 6235.5 });
   });
 });

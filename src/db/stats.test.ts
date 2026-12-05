@@ -162,6 +162,17 @@ describe('getMonthComparison', () => {
     expect(cardio[1].key).toMatch(/^km:\d+$/);
   });
 
+  it('ordena las líneas: días, cardio, volumen y las reps del peso del cuerpo', async () => {
+    const db = await createMigratedTestDb();
+    await log(db, '2026-11-02', {
+      'Pull ups': [{ reps: 8 }],
+      'Dumbbell curl': [{ weightKg: 10, reps: 10 }],
+      Running: [{ distanceKm: 5 }],
+    });
+    const result = await getMonthComparison(db, '2026-11-29', '2026-11-29');
+    expect(result.lines.map((l) => l.label)).toEqual(['Days trained', 'Running', 'Volume lifted', 'Pull ups']);
+  });
+
   it('un mes pasado usa meses completos', async () => {
     const db = await createMigratedTestDb();
     await log(db, '2026-10-31', { 'Dumbbell curl': [{ weightKg: 10, reps: 10 }] });

@@ -321,10 +321,12 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     marginVertical: -spacing.xs,
   },
+  // Entre los dos contadores, el + de uno y el − del otro: con poco espacio, entre series y con la
+  // mano apurada, se tocaba el del lado.
   row: {
     flexDirection: 'row',
     alignItems: 'flex-end',
-    gap: spacing.sm,
+    gap: spacing.lg,
   },
   cell: { flex: 1, minWidth: 0 },
   addWeight: { alignSelf: 'center', paddingHorizontal: spacing.sm },

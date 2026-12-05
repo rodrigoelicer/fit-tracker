@@ -102,6 +102,10 @@ export default function HistoryScreen() {
           keyExtractor={(row) => row.key}
           contentContainerStyle={styles.list}
           stickyHeaderIndices={headerIndices}
+          // En Android la FlatList quita de la vista las filas fuera de pantalla; junto con los
+          // encabezados fijos, eso hacía caer la app al abrirla (Fabric insertaba filas en un
+          // contenedor vacío). Un año son unas decenas de filas: no hace falta recortarlas.
+          removeClippedSubviews={false}
           renderItem={({ item: row }) => {
             if (row.type === 'month') {
               // Fondo opaco: el contenido que pasa por debajo no debe verse a través.

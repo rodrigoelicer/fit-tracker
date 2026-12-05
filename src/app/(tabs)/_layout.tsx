@@ -8,6 +8,9 @@ export default function TabsLayout() {
     <NativeTabs
       backgroundColor={colors.surface}
       indicatorColor={colors.accentSoft}
+      // Sin esto Android pinta el toque con el color dinámico del sistema (sale del fondo de
+      // pantalla del teléfono, en el del usuario un amarillo que no es de la app).
+      rippleColor="transparent"
       iconColor={{ default: colors.textSecondary, selected: colors.accent }}
       labelStyle={{
         default: { color: colors.textSecondary },

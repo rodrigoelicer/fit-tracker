@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { ExerciseSessionPoint } from '@/db/stats';
 import type { Exercise } from '@/db/types';
 
-import { buildMetrics, describeSession, repSegments } from './exercise-metrics';
+import { buildMetrics, repSegments } from './exercise-metrics';
 
 const pullUps: Exercise = {
   id: 1,
@@ -50,16 +50,9 @@ describe('pull ups con peso agregado y medias reps', () => {
     ]);
   });
 
-  it('la sesión reciente menciona el peso agregado sin cambiar las reps', () => {
-    expect(describeSession(pullUps, plain)).toBe('30 reps');
-    expect(describeSession(pullUps, weighted)).toBe('24.5 reps + 1.5 with band · +10 kg max');
-    expect(describeSession(pullUps, point({ reps: 10.5, topWeightKg: 0 }))).toBe('10.5 reps');
-  });
-
   it('con mancuernas todo sigue igual', () => {
     const biceps: Exercise = { ...pullUps, name: 'Dumbbell curl', category: 'fuerza', usesWeight: true, usesBand: false };
     const p = point({ reps: 30, topWeightKg: 10, volumeKg: 300 });
     expect(buildMetrics(biceps, [p]).map((m) => m.key)).toEqual(['weight', 'volume']);
-    expect(describeSession(biceps, p)).toBe('10 kg max · 300 kg volume');
   });
 });

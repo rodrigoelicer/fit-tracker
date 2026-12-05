@@ -127,25 +127,3 @@ export function repSegments(
     { value: point.bandReps, fill: colors.accentTint },
   ];
 }
-
-/** Las sesiones recientes en palabras. */
-export function describeSession(exercise: Exercise, p: ExerciseSessionPoint): string {
-  if (exercise.kind === 'timed') return formatDuration(p.bestDurationS ?? 0);
-  if (exercise.kind === 'cardio') {
-    if (p.distanceKm <= 0) return formatDuration(p.totalDurationS);
-    return p.paceSPerKm === null
-      ? formatDistance(p.distanceKm)
-      : `${formatDistance(p.distanceKm)} · ${formatPace(p.paceSPerKm)}`;
-  }
-  if (exercise.usesWeight && p.topWeightKg !== null) {
-    return `${formatWeight(p.topWeightKg)} max · ${formatWeight(p.volumeKg)} volume`;
-  }
-  const reps =
-    p.bandReps > 0
-      ? `${formatNumber(p.reps)} reps + ${formatNumber(p.bandReps)} with band`
-      : `${formatNumber(p.reps)} reps`;
-  // Peso del cuerpo con lastre: se sigue contando en reps y el peso agregado solo se menciona.
-  return p.topWeightKg !== null && p.topWeightKg > 0
-    ? `${reps} · +${formatWeight(p.topWeightKg)} max`
-    : reps;
-}

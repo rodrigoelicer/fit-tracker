@@ -1,97 +1,61 @@
-/** Las tarjetas con los mejores números de un ejercicio. Sin React, para poder probarlas. */
+/** La marca que encabeza la página de un ejercicio. Sin React, para poder probarla. */
 import type { ExerciseSessionPoint } from '@/db/stats';
 import type { Exercise } from '@/db/types';
 import { formatDayAuto, todayIso } from '@/domain/dates';
-import {
-  formatDistance,
-  formatDuration,
-  formatNumber,
-  formatPace,
-  formatWeight,
-} from '@/domain/format';
+import { formatDistance, formatDuration, formatNumber, formatWeight } from '@/domain/format';
 
-export interface Tile {
+export interface BestMark {
+  /** Qué marca es: "Max weight", "Best set", "Best time", "Longest distance". */
   label: string;
   value: string;
   /** Fecha de la sesión de donde sale el valor. */
-  date?: string;
-  /** Sesión que se abre al tocar la tarjeta. Sin esto, la tarjeta no se puede tocar. */
-  workoutId?: number;
+  date: string;
+  /** Sesión que se abre al tocar la marca. */
+  workoutId: number;
 }
 
-const higher = (a: number, b: number) => a > b;
-const lower = (a: number, b: number) => a < b;
-
 /**
- * La tarjeta de una marca: el mejor valor y la sesión en que se consiguió por primera vez (si
- * después se igualó, sigue llevando a la primera, que es cuando se puso la marca).
+ * La marca principal del ejercicio, según cómo se registra, y la sesión en que se consiguió por
+ * primera vez (si después se igualó, sigue llevando a la primera, que es cuando se puso la marca).
+ * null si todavía no hay con qué.
  */
-function bestTile(
-  label: string,
+export function buildBestMark(
+  exercise: Exercise,
   series: readonly ExerciseSessionPoint[],
-  get: (point: ExerciseSessionPoint) => number | null,
-  better: (a: number, b: number) => boolean,
-  format: (value: number) => string,
-  today: string,
-): Tile {
+  today = todayIso(),
+): BestMark | null {
+  let label: string;
+  let get: (point: ExerciseSessionPoint) => number | null;
+  let format: (value: number) => string;
+  if (exercise.kind === 'timed') {
+    label = 'Best time';
+    get = (p) => p.bestDurationS;
+    format = formatDuration;
+  } else if (exercise.kind === 'cardio') {
+    label = 'Longest distance';
+    get = (p) => (p.distanceKm > 0 ? p.distanceKm : null);
+    format = formatDistance;
+  } else if (exercise.usesWeight) {
+    label = 'Max weight';
+    get = (p) => p.topWeightKg;
+    format = formatWeight;
+  } else {
+    label = 'Best set';
+    get = (p) => p.bestReps;
+    format = (value) => `${formatNumber(value)} ${value === 1 ? 'rep' : 'reps'}`;
+  }
+
   let best: { point: ExerciseSessionPoint; value: number } | null = null;
   for (const point of series) {
     const value = get(point);
     if (value === null) continue;
-    if (best === null || better(value, best.value)) best = { point, value };
+    if (best === null || value > best.value) best = { point, value };
   }
-  if (best === null) return { label, value: '–' };
+  if (best === null) return null;
   return {
     label,
     value: format(best.value),
     date: formatDayAuto(best.point.date, today),
     workoutId: best.point.workoutId,
   };
-}
-
-/** Las tarjetas de arriba de la página del ejercicio, según cómo se registra. */
-export function buildTiles(
-  exercise: Exercise,
-  series: readonly ExerciseSessionPoint[],
-  today = todayIso(),
-): Tile[] {
-  const sessions: Tile = { label: 'Workouts', value: String(series.length) };
-  const best = (
-    label: string,
-    get: (point: ExerciseSessionPoint) => number | null,
-    format: (value: number) => string,
-    better = higher,
-  ) => bestTile(label, series, get, better, format, today);
-
-  if (exercise.kind === 'timed') {
-    return [best('Best time', (p) => p.bestDurationS, formatDuration), sessions];
-  }
-  if (exercise.kind === 'cardio') {
-    const total = series.reduce((sum, p) => sum + p.distanceKm, 0);
-    const tiles = [
-      best('Longest distance', (p) => (p.distanceKm > 0 ? p.distanceKm : null), formatDistance),
-      { label: 'Total', value: formatDistance(total) },
-    ];
-    if (series.some((p) => p.paceSPerKm !== null)) {
-      tiles.push(best('Best pace', (p) => p.paceSPerKm, formatPace, lower));
-    }
-    return [...tiles, sessions];
-  }
-  if (exercise.usesWeight) {
-    const last = series[series.length - 1];
-    const lastTile: Tile = last
-      ? {
-          label: 'Last workout',
-          value: last.topWeightKg === null ? '–' : formatWeight(last.topWeightKg),
-          date: formatDayAuto(last.date, today),
-          workoutId: last.workoutId,
-        }
-      : { label: 'Last workout', value: '–' };
-    return [best('Max weight', (p) => p.topWeightKg, formatWeight), lastTile, sessions];
-  }
-  return [
-    best('Best set', (p) => p.bestReps, formatNumber),
-    best('Most reps in a workout', (p) => p.reps, formatNumber),
-    sessions,
-  ];
 }

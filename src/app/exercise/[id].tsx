@@ -12,23 +12,25 @@ import {
   type ChartRange,
 } from '@/components/stats/chart-range';
 import { groupingFor, groupItems } from '@/components/stats/chart-groups';
-import { buildMetrics, describeSession, repSegments } from '@/components/stats/exercise-metrics';
-import { buildTiles } from '@/components/stats/exercise-tiles';
+import { buildMetrics, repSegments } from '@/components/stats/exercise-metrics';
+import { buildBestMark } from '@/components/stats/exercise-tiles';
 import { RangePicker } from '@/components/stats/range-picker';
+import { RecordBadge } from '@/components/stats/record-badge';
 import { categoryTitle, exerciseType } from '@/components/exercises/exercise-list';
-import { IconButton } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
+import { Button, IconButton } from '@/components/ui/button';
+import { Chips } from '@/components/ui/chips';
 import { OpenArrow } from '@/components/ui/icon';
 import { Screen } from '@/components/ui/screen';
-import { Segmented } from '@/components/ui/segmented';
+import { Sheet } from '@/components/ui/sheet';
 import { Toggle } from '@/components/ui/toggle';
 import { Txt } from '@/components/ui/txt';
-import { radius, spacing, touchTarget, useTheme } from '@/constants/theme';
+import { spacing, touchTarget, useTheme } from '@/constants/theme';
 import { useQuery, useWrite } from '@/db/hooks';
 import { adjustExerciseRest, getExercise, REST_SECONDS_MAX, updateExercise } from '@/db/repo';
-import { getExerciseSeries } from '@/db/stats';
+import { recordMetricsFor } from '@/db/records';
+import { getExerciseSeries, getExerciseSessionSets } from '@/db/stats';
 import { formatDayAuto, todayIso } from '@/domain/dates';
-import { formatClock } from '@/domain/format';
+import { formatClock, summarizeSets } from '@/domain/format';
 
 export default function ExerciseScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -38,7 +40,11 @@ export default function ExerciseScreen() {
       if (!Number.isInteger(exerciseId)) return null;
       const exercise = await getExercise(db, exerciseId);
       if (!exercise) return null;
-      return { exercise, series: await getExerciseSeries(db, exerciseId) };
+      return {
+        exercise,
+        series: await getExerciseSeries(db, exerciseId),
+        sessionSets: await getExerciseSessionSets(db, exerciseId),
+      };
     },
     [exerciseId],
   );
@@ -51,6 +57,9 @@ export default function ExerciseScreen() {
   // Se guarda la clave (no el índice) de la sesión, semana o mes, para que siga elegida al cambiar
   // de métrica.
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  // La lista de sesiones muestra las últimas y se abre entera en el mismo lugar.
+  const [showAll, setShowAll] = useState(false);
 
   if (data === undefined) return <Screen>{null}</Screen>;
   if (data === null) {
@@ -61,7 +70,7 @@ export default function ExerciseScreen() {
     );
   }
 
-  const { exercise, series } = data;
+  const { exercise, series, sessionSets } = data;
   const metrics = buildMetrics(exercise, series);
   const metric = metrics.find((m) => m.key === metricKey) ?? metrics[0];
   const today = todayIso();
@@ -78,146 +87,181 @@ export default function ExerciseScreen() {
   const stacked = metric.stacked === true;
   const isStrength = exercise.kind === 'strength';
 
-  const recent = series.slice(-10).reverse();
+  const bestMark = buildBestMark(exercise, series, today);
+  // De la más nueva a la más antigua.
+  const sessions = [...series].reverse();
+  const visibleSessions = showAll ? sessions : sessions.slice(0, VISIBLE_SESSIONS);
 
   return (
     <Screen>
-      <Stack.Screen options={{ title: exercise.name }} />
+      <Stack.Screen
+        options={{
+          title: exercise.name,
+          headerRight: () => (
+            <IconButton
+              icon="more_vert"
+              label="Exercise settings"
+              onPress={() => setSettingsOpen(true)}
+            />
+          ),
+        }}
+      />
 
-      <View style={styles.tiles}>
-        {buildTiles(exercise, series, today).map((tile) => {
-          const workoutId = tile.workoutId;
-          const content = (
-            <View style={styles.tileText}>
-              <Txt variant="heading" tabular>
-                {tile.value}
-              </Txt>
-              <Txt variant="caption" color="textSecondary">
-                {tile.label}
-              </Txt>
-              {tile.date ? (
-                <Txt variant="caption" color="textMuted">
-                  {tile.date}
-                </Txt>
-              ) : null}
-            </View>
-          );
-          const tileStyle = [styles.tile, { backgroundColor: colors.surface, borderColor: colors.border }];
-          if (workoutId === undefined) {
-            return (
-              <View key={tile.label} style={tileStyle}>
-                {content}
-              </View>
-            );
+      {bestMark ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`${bestMark.label} ${bestMark.value}, ${bestMark.date}, open workout`}
+          onPress={() =>
+            router.push({ pathname: '/workout/[id]', params: { id: String(bestMark.workoutId) } })
           }
-          return (
-            <Pressable
-              key={tile.label}
-              accessibilityRole="button"
-              accessibilityLabel={`${tile.label} ${tile.value}, ${tile.date ?? ''}, open workout`}
-              onPress={() =>
-                router.push({ pathname: '/workout/[id]', params: { id: String(workoutId) } })
-              }
-              style={({ pressed }) => [tileStyle, pressed && styles.pressed]}>
-              {content}
-              <OpenArrow />
-            </Pressable>
-          );
-        })}
-      </View>
-
-      <Card>
-        {metrics.length > 1 ? (
-          <Segmented options={metrics} value={metric.key} onChange={setMetricKey} />
-        ) : (
-          <Txt variant="label" color="textSecondary">
-            {metric.label}
-          </Txt>
-        )}
-
-        {metric.items.length >= 1 ? (
-          <RangePicker value={range} onChange={setRangeKey} />
-        ) : null}
-
-        {items.length >= 1 ? (
-          metric.kind === 'line' ? (
-            <LineChart
-              from={domain.from}
-              to={domain.to}
-              alignStart={range === 'all'}
-              points={entries.map((e) => ({ date: e.date, value: e.value }))}
-              selectedIndex={selectedIndex}
-              onSelect={select}
-              formatY={metric.formatAxis}
-              color={colors.accent}
-            />
-          ) : (
-            <BarChart
-              from={domain.from}
-              to={domain.to}
-              alignStart={range === 'all'}
-              bars={entries.map((e) => ({
-                date: e.date,
-                segments: metric.key === 'reps'
-                  ? repSegments(e.point, colors, stacked)
-                  : [{ value: e.value, fill: colors.accent }],
-              }))}
-              selectedIndex={selectedIndex}
-              onSelect={select}
-              formatY={metric.formatAxis}
-            />
-          )
-        ) : (
-          <Txt color="textSecondary">
-            {metric.items.length === 0
-              ? 'No workouts to chart yet'
-              : `No workouts in ${rangePhrase(range)}`}
-          </Txt>
-        )}
-
-        {stacked ? (
-          <View style={styles.legend}>
-            <View style={styles.legendItem}>
-              <View style={[styles.swatch, { backgroundColor: colors.accent }]} />
-              <Txt variant="caption" color="textSecondary">
-                Unassisted
+          style={({ pressed }) => [styles.hero, pressed && styles.pressed]}>
+          <View style={styles.heroText}>
+            <View style={styles.heroValue}>
+              <Txt variant="display" tabular>
+                {bestMark.value}
               </Txt>
+              <RecordBadge metric={recordMetricsFor(exercise)[0]} />
             </View>
-            <View style={styles.legendItem}>
-              <View style={[styles.swatch, { backgroundColor: colors.accentTint }]} />
-              <Txt variant="caption" color="textSecondary">
-                With band
-              </Txt>
-            </View>
+            <Txt variant="caption" color="textMuted">
+              {`${bestMark.label} · ${bestMark.date}`}
+            </Txt>
           </View>
-        ) : null}
-        {metric.caption ? (
-          <Txt variant="caption" color="textSecondary">
-            {metric.caption}
-          </Txt>
-        ) : null}
+          <OpenArrow />
+        </Pressable>
+      ) : null}
 
-        {selected ? (
-          <View style={styles.detail}>
-            <Txt variant="caption" color="textSecondary">
-              {grouping === 'session'
-                ? selected.title
-                : `${selected.title} · ${selected.sessions} ${selected.sessions === 1 ? 'workout' : 'workouts'}`}
-            </Txt>
-            <Txt variant="bodyStrong" tabular>
-              {metric.formatValue(selected.point)}
-            </Txt>
-            {grouping === 'session' ? null : (
-              <Txt variant="caption" color="textMuted">
-                Average per workout
+      <View>
+        <View style={[styles.chartHeader, { borderBottomColor: colors.border }]}>
+          <View style={styles.metrics}>
+            {metrics.length > 1 ? (
+              <Chips options={metrics} value={metric.key} onChange={setMetricKey} label="Metric" />
+            ) : (
+              <Txt variant="label" color="textSecondary">
+                {metric.label}
               </Txt>
             )}
           </View>
-        ) : null}
-      </Card>
+          {metric.items.length >= 1 ? <RangePicker value={range} onChange={setRangeKey} /> : null}
+        </View>
 
-      <Card>
-        <Txt variant="heading">Exercise settings</Txt>
+        <View style={styles.chart}>
+          {items.length >= 1 ? (
+            metric.kind === 'line' ? (
+              <LineChart
+                from={domain.from}
+                to={domain.to}
+                alignStart={range === 'all'}
+                points={entries.map((e) => ({ date: e.date, value: e.value }))}
+                selectedIndex={selectedIndex}
+                onSelect={select}
+                formatY={metric.formatAxis}
+                color={colors.accent}
+              />
+            ) : (
+              <BarChart
+                from={domain.from}
+                to={domain.to}
+                alignStart={range === 'all'}
+                bars={entries.map((e) => ({
+                  date: e.date,
+                  segments: metric.key === 'reps'
+                    ? repSegments(e.point, colors, stacked)
+                    : [{ value: e.value, fill: colors.accent }],
+                }))}
+                selectedIndex={selectedIndex}
+                onSelect={select}
+                formatY={metric.formatAxis}
+              />
+            )
+          ) : (
+            <Txt color="textSecondary">
+              {metric.items.length === 0
+                ? 'No workouts to chart yet'
+                : `No workouts in ${rangePhrase(range)}`}
+            </Txt>
+          )}
+
+          {stacked ? (
+            <View style={styles.legend}>
+              <View style={styles.legendItem}>
+                <View style={[styles.swatch, { backgroundColor: colors.accent }]} />
+                <Txt variant="caption" color="textSecondary">
+                  Unassisted
+                </Txt>
+              </View>
+              <View style={styles.legendItem}>
+                <View style={[styles.swatch, { backgroundColor: colors.accentTint }]} />
+                <Txt variant="caption" color="textSecondary">
+                  With band
+                </Txt>
+              </View>
+            </View>
+          ) : null}
+          {metric.caption ? (
+            <Txt variant="caption" color="textSecondary">
+              {metric.caption}
+            </Txt>
+          ) : null}
+
+          {selected ? (
+            <View style={styles.detail}>
+              <Txt variant="caption" color="textSecondary">
+                {grouping === 'session'
+                  ? selected.title
+                  : `${selected.title} · ${selected.sessions} ${selected.sessions === 1 ? 'workout' : 'workouts'}`}
+              </Txt>
+              <Txt variant="bodyStrong" tabular>
+                {metric.formatValue(selected.point)}
+              </Txt>
+              {grouping === 'session' ? null : (
+                <Txt variant="caption" color="textMuted">
+                  Average per workout
+                </Txt>
+              )}
+            </View>
+          ) : null}
+        </View>
+      </View>
+
+      {sessions.length > 0 ? (
+        <View>
+          <View style={styles.listHeader}>
+            <Txt variant="heading">Workouts</Txt>
+            <Txt variant="caption" color="textMuted">{`${sessions.length} in total`}</Txt>
+          </View>
+          {visibleSessions.map((point) => (
+            <Pressable
+              key={point.workoutId}
+              accessibilityRole="button"
+              onPress={() =>
+                router.push({ pathname: '/workout/[id]', params: { id: String(point.workoutId) } })
+              }
+              style={({ pressed }) => [
+                styles.item,
+                { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
+                pressed && styles.pressed,
+              ]}>
+              <View style={styles.itemText}>
+                <Txt variant="body">{formatDayAuto(point.date, today)}</Txt>
+                <Txt variant="caption" color="textMuted">
+                  {summarizeSets(sessionSets.get(point.workoutId) ?? [], exercise)}
+                </Txt>
+              </View>
+              <OpenArrow />
+            </Pressable>
+          ))}
+          {sessions.length > VISIBLE_SESSIONS && !showAll ? (
+            <Button
+              title="See all"
+              variant="ghost"
+              onPress={() => setShowAll(true)}
+              style={styles.seeAll}
+            />
+          ) : null}
+        </View>
+      ) : null}
+
+      <Sheet visible={settingsOpen} onClose={() => setSettingsOpen(false)} title="Exercise settings">
         <View style={styles.infoRow}>
           <View style={styles.infoText}>
             <Txt>How you log it</Txt>
@@ -228,12 +272,7 @@ export default function ExerciseScreen() {
           <Txt variant="bodyStrong">{exerciseType(exercise).title}</Txt>
         </View>
         <View style={styles.infoRow}>
-          <View style={styles.infoText}>
-            <Txt>Category</Txt>
-            <Txt variant="caption" color="textSecondary">
-              Where it appears in Exercises
-            </Txt>
-          </View>
+          <Txt style={styles.infoText}>Category</Txt>
           <Txt variant="bodyStrong">{categoryTitle(exercise.category)}</Txt>
         </View>
         <View style={styles.settingRow}>
@@ -278,53 +317,33 @@ export default function ExerciseScreen() {
             </View>
           </>
         ) : null}
-      </Card>
-
-      {recent.length > 0 ? (
-        <View style={styles.recent}>
-          <Txt variant="heading">Recent workouts</Txt>
-          <Card style={styles.list}>
-            {recent.map((point, i) => (
-              <Pressable
-                key={point.workoutId}
-                accessibilityRole="button"
-                onPress={() =>
-                  router.push({ pathname: '/workout/[id]', params: { id: String(point.workoutId) } })
-                }
-                style={({ pressed }) => [
-                  styles.item,
-                  i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
-                  pressed && styles.pressed,
-                ]}>
-                <View style={styles.itemText}>
-                  <Txt variant="bodyStrong">{formatDayAuto(point.date)}</Txt>
-                  <Txt variant="caption" color="textSecondary">
-                    {describeSession(exercise, point)}
-                  </Txt>
-                </View>
-                <OpenArrow />
-              </Pressable>
-            ))}
-          </Card>
-        </View>
-      ) : null}
+      </Sheet>
     </Screen>
   );
 }
 
+/** Sesiones que se ven antes de tocar "See all". */
+const VISIBLE_SESSIONS = 4;
+
 const styles = StyleSheet.create({
-  tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  tile: {
-    flexBasis: '47%',
-    flexGrow: 1,
-    borderRadius: radius.lg,
-    borderWidth: StyleSheet.hairlineWidth,
-    padding: spacing.lg,
+  hero: {
+    minHeight: touchTarget,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.xs,
+    gap: spacing.md,
   },
-  tileText: { flex: 1, gap: 2 },
+  heroText: { flex: 1 },
+  heroValue: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  chartHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.md,
+    paddingBottom: spacing.xs,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  metrics: { flexShrink: 1 },
+  chart: { gap: spacing.md, paddingTop: spacing.md },
   legend: { flexDirection: 'row', gap: spacing.lg },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   swatch: { width: 12, height: 12, borderRadius: 3 },
@@ -345,16 +364,20 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: spacing.md,
   },
-  recent: { gap: spacing.sm },
-  list: { padding: 0, gap: 0 },
+  listHeader: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
+    marginBottom: spacing.xs,
+  },
   item: {
     minHeight: 56,
-    paddingHorizontal: spacing.lg,
     paddingVertical: spacing.sm,
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
   },
   itemText: { flex: 1 },
+  seeAll: { alignSelf: 'flex-start', marginLeft: -spacing.lg },
   pressed: { opacity: 0.7 },
 });

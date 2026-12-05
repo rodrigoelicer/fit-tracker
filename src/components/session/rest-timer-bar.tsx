@@ -1,116 +1,107 @@
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
-import { Button } from '@/components/ui/button';
+import { IconButton } from '@/components/ui/button';
 import { Txt } from '@/components/ui/txt';
-import { radius, spacing, useTheme } from '@/constants/theme';
+import { radius, spacing, touchTarget, useTheme } from '@/constants/theme';
 import { useDb } from '@/db/hooks';
 import { formatClock } from '@/domain/format';
-import {
-  adjustRestTimer,
-  enableNotifications,
-  stopRestTimer,
-  useNotificationAccess,
-  useRestTimer,
-} from '@/services/rest-timer';
+import { adjustRestTimer, stopRestTimer, useRestTimer } from '@/services/rest-timer';
+
+import { RestProgressLine } from './rest-timer-mini';
 
 export interface RestTimerBarProps {
   /** true un momento después de confirmar una serie: ignora toques sueltos de un doble toque. */
   inert?: boolean;
 }
 
-/** Barra fija del descanso: cuenta regresiva grande, progreso y acciones. Va en el `footer` de la sesión. */
+/** Alto de los botones chicos de la barra; con el margen de toque llegan a 48. */
+const PILL_HEIGHT = 36;
+
+/**
+ * Barra fija del descanso, en una sola fila: reloj, ejercicio, −30, +30 y saltar. La línea de
+ * progreso es su borde de arriba. Va en el `footer` de la sesión y no tapa la serie siguiente.
+ */
 export function RestTimerBar({ inert = false }: RestTimerBarProps) {
   const db = useDb();
-  const { colors } = useTheme();
   const { state, remainingSeconds } = useRestTimer();
-  const access = useNotificationAccess();
 
   // Al llegar a cero el descanso se borra solo (ver `rest-timer`), y con él esta barra.
   if (!state) return null;
 
   const fraction = state.totalSeconds > 0 ? Math.min(1, remainingSeconds / state.totalSeconds) : 0;
+  const clock = formatClock(remainingSeconds);
 
   return (
     <View style={[styles.container, inert && styles.inert]}>
-      <View style={styles.timeRow}>
-        <Txt variant="display" tabular accessibilityLabel={`Rest, ${formatClock(remainingSeconds)} left`}>
-          {formatClock(remainingSeconds)}
+      <RestProgressLine fraction={fraction} />
+      <View style={styles.row}>
+        <Txt variant="title" tabular accessibilityLabel={`Rest, ${clock} left`}>
+          {clock}
         </Txt>
-        <View style={styles.flex}>
-          <Txt variant="label" color="textSecondary">
+        <View style={styles.info}>
+          <Txt variant="caption" color="textSecondary">
             Rest
           </Txt>
           {state.exerciseName ? (
-            <Txt variant="caption" color="textMuted" numberOfLines={1}>
+            <Txt variant="caption" color="textSecondary" numberOfLines={1}>
               {state.exerciseName}
             </Txt>
           ) : null}
         </View>
-      </View>
-      <View style={[styles.track, { backgroundColor: colors.surfaceAlt }]}>
-        <View
-          style={[styles.fill, { backgroundColor: colors.accent, width: `${Math.round(fraction * 100)}%` }]}
-        />
-      </View>
-      <View style={styles.actions}>
-        <Button
-          title="−30 s"
-          variant="secondary"
-          onPress={() => void adjustRestTimer(db, -30)}
-          style={styles.action}
-        />
-        <Button
-          title="+30 s"
-          variant="secondary"
-          onPress={() => void adjustRestTimer(db, 30)}
-          style={styles.action}
-        />
-        <Button
-          title="Skip"
-          variant="ghost"
+        <Pill title="−30" label="30 seconds less" onPress={() => void adjustRestTimer(db, -30)} />
+        <Pill title="+30" label="30 seconds more" onPress={() => void adjustRestTimer(db, 30)} />
+        <IconButton
           icon="skip_next"
+          label="Skip rest"
+          filled
+          size={PILL_HEIGHT}
           onPress={() => void stopRestTimer(db)}
-          style={styles.action}
         />
       </View>
-      {access.granted === false ? (
-        <View style={styles.permissionRow}>
-          <Txt variant="caption" color="textSecondary" style={styles.flex}>
-            Notifications are off: you will not be alerted while the phone is locked
-          </Txt>
-          <Button title="Turn on" variant="ghost" onPress={() => void enableNotifications()} />
-        </View>
-      ) : null}
     </View>
   );
 }
 
+function Pill({ title, label, onPress }: { title: string; label: string; onPress: () => void }) {
+  const { colors } = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      // Arriba y abajo llega a 48; a los lados poco, para no pisar el botón de al lado.
+      hitSlop={{ top: 6, bottom: 6, left: 2, right: 2 }}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.pill,
+        { backgroundColor: colors.surfaceAlt },
+        pressed && styles.pressed,
+      ]}>
+      <Txt variant="label" tabular>
+        {title}
+      </Txt>
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
-  container: { gap: spacing.sm },
-  flex: { flex: 1 },
+  // La barra de abajo de `Screen` tiene relleno: la línea de progreso lo cruza de borde a borde.
+  container: { marginHorizontal: -spacing.lg, marginTop: -spacing.md },
   inert: { pointerEvents: 'none' },
-  timeRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.lg,
-  },
-  track: {
-    height: 4,
-    borderRadius: radius.pill,
-    overflow: 'hidden',
-  },
-  fill: {
-    height: '100%',
-    borderRadius: radius.pill,
-  },
-  actions: {
-    flexDirection: 'row',
-    gap: spacing.sm,
-  },
-  action: { flex: 1, paddingHorizontal: spacing.sm },
-  permissionRow: {
+  row: {
+    minHeight: touchTarget,
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.xs,
   },
+  info: { flex: 1, minWidth: 0 },
+  pill: {
+    height: PILL_HEIGHT,
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pressed: { opacity: 0.7 },
 });

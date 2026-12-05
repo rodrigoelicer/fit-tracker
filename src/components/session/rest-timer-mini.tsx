@@ -2,9 +2,9 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useRef } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { Icon, OpenArrow } from '@/components/ui/icon';
+import { OpenArrow } from '@/components/ui/icon';
 import { Txt } from '@/components/ui/txt';
-import { radius, spacing, touchTarget, useTheme } from '@/constants/theme';
+import { spacing, touchTarget, useTheme } from '@/constants/theme';
 import { formatClock } from '@/domain/format';
 import { useRestTimer } from '@/services/rest-timer';
 
@@ -16,7 +16,6 @@ import { useRestTimer } from '@/services/rest-timer';
  */
 export function RestTimerMini() {
   const router = useRouter();
-  const { colors } = useTheme();
   const { state, remainingSeconds } = useRestTimer();
   // `router.push` apila otra pantalla en cada toque: un doble toque abriría dos sesiones.
   const opening = useRef(false);
@@ -42,8 +41,8 @@ export function RestTimerMini() {
       accessibilityLabel={`Rest, ${clock} left${state.exerciseName ? `, ${state.exerciseName}` : ''}. Open workout`}
       onPress={open}
       style={({ pressed }) => [styles.container, pressed && styles.pressed]}>
+      <RestProgressLine fraction={fraction} />
       <View style={styles.row}>
-        <Icon name="timer" size={24} color="accent" />
         <Txt variant="heading" tabular>
           {clock}
         </Txt>
@@ -52,20 +51,38 @@ export function RestTimerMini() {
         </Txt>
         <OpenArrow />
       </View>
-      <View style={[styles.track, { backgroundColor: colors.surfaceAlt }]}>
-        <View
-          style={[styles.fill, { backgroundColor: colors.accent, width: `${Math.round(fraction * 100)}%` }]}
-        />
-      </View>
     </Pressable>
   );
 }
 
+/**
+ * Lo que queda del descanso, como línea a todo el ancho en el borde de arriba de la barra (la de la
+ * sesión y la chica). `fraction` va de 1 (recién empieza) a 0.
+ */
+export function RestProgressLine({ fraction }: { fraction: number }) {
+  const { colors } = useTheme();
+  return (
+    <View style={[styles.track, { backgroundColor: colors.border }]}>
+      <View
+        style={[styles.fill, { backgroundColor: colors.accent, width: `${Math.round(fraction * 100)}%` }]}
+      />
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
-  container: { gap: spacing.sm, minHeight: touchTarget, justifyContent: 'center' },
+  // La barra de abajo de `Screen` tiene relleno: la línea de progreso lo cruza de borde a borde.
+  container: { marginHorizontal: -spacing.lg, marginTop: -spacing.md },
   pressed: { opacity: 0.7 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  row: {
+    minHeight: touchTarget,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.xs,
+  },
   label: { flex: 1 },
-  track: { height: 3, borderRadius: radius.pill, overflow: 'hidden' },
-  fill: { height: '100%', borderRadius: radius.pill },
+  track: { height: 3 },
+  fill: { height: '100%' },
 });

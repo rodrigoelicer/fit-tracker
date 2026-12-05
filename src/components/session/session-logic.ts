@@ -5,9 +5,12 @@ import type {
   ExerciseKind,
   SetRow,
   SetValues,
+  Workout,
   WorkoutDetail,
   WorkoutExerciseDetail,
 } from '@/db/types';
+import { formatDayShort } from '@/domain/dates';
+import { formatClock, summarizeSets } from '@/domain/format';
 
 export interface PlannedRef {
   entry: WorkoutExerciseDetail;
@@ -207,6 +210,31 @@ export function resolveFocus(
   return { set: plannedSets(workout)[0]?.set ?? null, pending: false };
 }
 
+/** Dónde queda el editor después de quitar una serie. */
+export interface FocusAfterRemoving {
+  setId: number | null;
+  returnTo: number | null;
+}
+
+/**
+ * Dónde queda el editor después de quitar `removed`. Si era la serie del editor, pasa a la siguiente
+ * pendiente o, si se corregía una hecha, a la que estaba en curso (`returnTo`). Si se quitó otra fila
+ * (manteniéndola presionada), el editor se queda donde está, con lo que llevaba escrito; solo si la
+ * quitada era la serie a la que se volvía, se vuelve a la que le sigue.
+ */
+export function focusAfterRemoving(
+  workout: WorkoutDetail,
+  removed: SetRow,
+  editorSetId: number | null,
+  returnTo: number | null,
+): FocusAfterRemoving {
+  const following = () => nextPlanned(workout, removed)?.set.id ?? null;
+  if (removed.id === editorSetId) {
+    return { setId: removed.done ? returnTo : following(), returnTo: null };
+  }
+  return { setId: editorSetId, returnTo: returnTo === removed.id ? following() : returnTo };
+}
+
 export interface Span {
   top: number;
   bottom: number;
@@ -308,4 +336,135 @@ export function completesRecord(
   };
   const after = { ...entry, sets: entry.sets.map((other) => (other.id === set.id ? completed : other)) };
   return recordMarks(after, bests).has(set.id) && !recordMarks(entry, bests).has(set.id);
+}
+
+// ---------------------------------------------------------------------------
+// Vista de la sesión: título, avance, qué ejercicio va abierto y el editor
+
+/** Título de la barra de arriba: el de la sesión si tiene; si no, "Today" o la fecha. */
+export function sessionTitle(workout: Pick<Workout, 'title' | 'date'>, today: string): string {
+  const title = workout.title?.trim();
+  if (title) return title;
+  return workout.date === today ? 'Today' : formatDayShort(workout.date);
+}
+
+export interface SetProgress {
+  done: number;
+  total: number;
+}
+
+/** Series hechas sobre el total de la sesión, para la línea de avance de arriba. */
+export function workoutProgress(workout: WorkoutDetail): SetProgress {
+  let done = 0;
+  let total = 0;
+  for (const entry of workout.exercises) {
+    total += entry.sets.length;
+    done += entry.sets.filter((set) => set.done).length;
+  }
+  return { done, total };
+}
+
+/**
+ * En qué va un ejercicio: sin series, sin empezar, a medias o terminado (todas hechas). Decide cómo
+ * se ve cerrado y qué hace un toque en su nombre.
+ */
+export type ExerciseStatus = 'empty' | 'pending' | 'partial' | 'done';
+
+export function exerciseStatus(entry: WorkoutExerciseDetail): ExerciseStatus {
+  const total = entry.sets.length;
+  if (total === 0) return 'empty';
+  const done = entry.sets.filter((set) => set.done).length;
+  if (done === total) return 'done';
+  return done === 0 ? 'pending' : 'partial';
+}
+
+function holdsSet(entry: WorkoutExerciseDetail, setId: number | null): boolean {
+  return setId !== null && entry.sets.some((set) => set.id === setId);
+}
+
+/**
+ * Si el ejercicio muestra sus series o queda en una línea. Abierto si tiene el editor, si el usuario
+ * lo abrió a mano o si no tiene series (para que se vea "+ Set"). El resto se cierra: así la pantalla
+ * muestra el ejercicio en curso y no cuatro pantallas de scroll.
+ */
+export function isExerciseOpen(
+  entry: WorkoutExerciseDetail,
+  focusedSetId: number | null,
+  openedByHand: boolean,
+): boolean {
+  return openedByHand || entry.sets.length === 0 || holdsSet(entry, focusedSetId);
+}
+
+/** Qué hace un toque en el nombre de un ejercicio. */
+export type HeaderAction =
+  /** Nada: tiene el editor (cerrarlo lo escondería) o no tiene series. */
+  | { type: 'none' }
+  /** Abrir o cerrar a mano, sin mover el editor: un ejercicio terminado, para revisarlo. */
+  | { type: 'toggle' }
+  /** Llevar el editor a su primera serie pendiente, lo mismo que tocar esa fila; eso lo abre. */
+  | { type: 'focus'; set: SetRow };
+
+export function headerAction(
+  entry: WorkoutExerciseDetail,
+  focusedSetId: number | null,
+  openedByHand: boolean,
+): HeaderAction {
+  if (entry.sets.length === 0 || holdsSet(entry, focusedSetId)) return { type: 'none' };
+  // Abierto a mano: el toque lo vuelve a cerrar, aunque le queden series pendientes.
+  if (openedByHand) return { type: 'toggle' };
+  const first = entry.sets.find((set) => !set.done);
+  return first ? { type: 'focus', set: first } : { type: 'toggle' };
+}
+
+/**
+ * La línea bajo el nombre de un ejercicio cerrado. Terminado: el resumen de lo hecho, en el formato
+ * acordado ("3 sets · 10, 10, 10 reps · 10 kg"). A medias: cuántas lleva ("1 of 3 sets done"). Sin
+ * empezar: cuántas tiene ("3 sets").
+ */
+export function collapsedCaption(entry: WorkoutExerciseDetail): string {
+  const total = entry.sets.length;
+  if (total === 0) return '';
+  const done = entry.sets.filter((set) => set.done);
+  if (done.length === total) return summarizeSets(done, entry.exercise);
+  if (done.length === 0) return plural(total, 'set', 'sets');
+  return `${done.length} of ${total} sets done`;
+}
+
+/** El descanso del ejercicio, como se lee en su encabezado: "Rest 2:30" o "No rest". */
+export function restText(seconds: number): string {
+  return seconds > 0 ? `Rest ${formatClock(seconds)}` : 'No rest';
+}
+
+/** Un contador del editor de la serie. */
+export type EditorField =
+  | 'weight'
+  | 'reps'
+  | 'band'
+  /** Peso agregado (peso del cuerpo): el botón "Added weight" o, abierto, su contador. */
+  | 'added'
+  | 'duration'
+  | 'distance'
+  | 'minutes'
+  | 'seconds';
+
+/**
+ * Los contadores del editor, en filas de a dos (lado a lado en el teléfono). Una fila de uno ocupa
+ * todo el ancho. Cardio lleva la distancia sola y debajo minutos y segundos, que se leen juntos.
+ */
+export function editorRows(
+  exercise: Pick<Exercise, 'kind' | 'usesWeight' | 'usesBand'>,
+): EditorField[][] {
+  if (exercise.kind === 'cardio') return [['distance'], ['minutes', 'seconds']];
+  const fields: EditorField[] = [];
+  if (exercise.kind === 'timed') {
+    fields.push('duration');
+  } else {
+    if (exercise.usesWeight) fields.push('weight');
+    fields.push('reps');
+    if (exercise.usesBand) fields.push('band');
+  }
+  if (allowsAddedWeight(exercise)) fields.push('added');
+  const rows: EditorField[][] = [];
+  for (let index = 0; index < fields.length; index += 2) rows.push(fields.slice(index, index + 2));
+  return rows;
 }

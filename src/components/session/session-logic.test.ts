@@ -6,18 +6,27 @@ import type { Exercise, SetRow, WorkoutDetail, WorkoutExerciseDetail } from '@/d
 import {
   allowsAddedWeight,
   canComplete,
+  collapsedCaption,
   completesRecord,
+  editorRows,
+  exerciseStatus,
+  focusAfterRemoving,
+  headerAction,
   INITIAL_FOCUS,
+  isExerciseOpen,
   nextPlanned,
   plannedSets,
   plannedUpdatesOnConfirm,
   recordMarks,
   resolveFocus,
+  restText,
   revealOffset,
+  sessionTitle,
   setKey,
   setsToRetarget,
   toHalfReps,
   valuesToSave,
+  workoutProgress,
 } from './session-logic';
 
 let nextId = 1;
@@ -442,5 +451,167 @@ describe('completesRecord', () => {
     expect(completesRecord(entry, sets[0], { weightKg: 52.5, reps: 8 }, bests({ weight: 50 }))).toBe(true);
     expect(completesRecord(entry, sets[0], { weightKg: 50, reps: 8 }, bests({ weight: 50 }))).toBe(false);
     expect(completesRecord(entry, sets[0], { weightKg: 60, reps: 8 }, null)).toBe(false);
+  });
+});
+
+describe('sessionTitle y restText', () => {
+  it('usa el título de la sesión; si no tiene, "Today" o la fecha', () => {
+    expect(sessionTitle({ title: 'Gym - legs', date: '2026-11-29' }, '2026-11-29')).toBe('Gym - legs');
+    expect(sessionTitle({ title: null, date: '2026-12-04' }, '2026-12-04')).toBe('Today');
+    expect(sessionTitle({ title: '  ', date: '2026-11-29' }, '2026-12-04')).toBe('Sun 29 Nov');
+  });
+
+  it('el descanso se lee como reloj, o "No rest" en 0', () => {
+    expect(restText(150)).toBe('Rest 2:30');
+    expect(restText(0)).toBe('No rest');
+  });
+});
+
+describe('workoutProgress', () => {
+  it('cuenta las series hechas sobre todas las de la sesión', () => {
+    const workout = makeWorkout([
+      makeEntry({}, [makeSet({ done: true }), makeSet()]),
+      makeEntry({}, []),
+      makeEntry({}, [makeSet({ done: true }), makeSet({ done: true }), makeSet()]),
+    ]);
+    expect(workoutProgress(workout)).toEqual({ done: 3, total: 5 });
+    expect(workoutProgress(makeWorkout([makeEntry({}, [])]))).toEqual({ done: 0, total: 0 });
+  });
+});
+
+describe('ejercicios abiertos y cerrados', () => {
+  const done = () => makeEntry({}, [makeSet({ done: true }), makeSet({ done: true })]);
+  const partial = () => makeEntry({}, [makeSet({ done: true }), makeSet(), makeSet()]);
+  const pending = () => makeEntry({}, [makeSet(), makeSet()]);
+
+  it('distingue sin series, sin empezar, a medias y terminado', () => {
+    expect(exerciseStatus(makeEntry({}, []))).toBe('empty');
+    expect(exerciseStatus(pending())).toBe('pending');
+    expect(exerciseStatus(partial())).toBe('partial');
+    expect(exerciseStatus(done())).toBe('done');
+  });
+
+  it('se abre el que tiene el editor, el abierto a mano y el que no tiene series', () => {
+    const entry = partial();
+    expect(isExerciseOpen(entry, entry.sets[1].id, false)).toBe(true);
+    expect(isExerciseOpen(entry, null, false)).toBe(false);
+    expect(isExerciseOpen(entry, 9999, false)).toBe(false);
+    expect(isExerciseOpen(entry, null, true)).toBe(true);
+    expect(isExerciseOpen(makeEntry({}, []), null, false)).toBe(true);
+  });
+
+  it('tocar uno pendiente o a medias lleva el editor a su primera serie sin hacer', () => {
+    const half = partial();
+    expect(headerAction(half, null, false)).toEqual({ type: 'focus', set: half.sets[1] });
+    const fresh = pending();
+    expect(headerAction(fresh, 9999, false)).toEqual({ type: 'focus', set: fresh.sets[0] });
+  });
+
+  it('tocar uno terminado lo abre o cierra a mano', () => {
+    expect(headerAction(done(), null, false)).toEqual({ type: 'toggle' });
+    expect(headerAction(done(), null, true)).toEqual({ type: 'toggle' });
+    // Abierto a mano y con una serie pendiente (agregada con "+ Set"): el toque lo cierra.
+    expect(headerAction(partial(), null, true)).toEqual({ type: 'toggle' });
+  });
+
+  it('el que tiene el editor, o no tiene series, no se cierra', () => {
+    const entry = partial();
+    expect(headerAction(entry, entry.sets[2].id, true)).toEqual({ type: 'none' });
+    // Corrigiendo una serie hecha, el editor también está en este ejercicio.
+    expect(headerAction(entry, entry.sets[0].id, false)).toEqual({ type: 'none' });
+    expect(headerAction(makeEntry({}, []), null, true)).toEqual({ type: 'none' });
+  });
+
+  it('cerrado muestra el resumen de lo hecho, cuántas lleva o cuántas tiene', () => {
+    const curl = makeEntry({ usesWeight: true }, [
+      makeSet({ weightKg: 10, reps: 10, done: true }),
+      makeSet({ weightKg: 10, reps: 10, done: true }),
+      makeSet({ weightKg: 10, reps: 10, done: true }),
+    ]);
+    expect(collapsedCaption(curl)).toBe('3 sets · 10, 10, 10 reps · 10 kg');
+    expect(collapsedCaption(partial())).toBe('1 of 3 sets done');
+    expect(collapsedCaption(pending())).toBe('2 sets');
+    expect(collapsedCaption(makeEntry({}, [makeSet()]))).toBe('1 set');
+    expect(collapsedCaption(makeEntry({}, []))).toBe('');
+  });
+});
+
+describe('editorRows', () => {
+  it('fuerza: peso y reps lado a lado; la banda va debajo', () => {
+    expect(editorRows({ kind: 'strength', usesWeight: true, usesBand: false })).toEqual([
+      ['weight', 'reps'],
+    ]);
+    expect(editorRows({ kind: 'strength', usesWeight: true, usesBand: true })).toEqual([
+      ['weight', 'reps'],
+      ['band'],
+    ]);
+  });
+
+  it('peso del cuerpo: el peso agregado es una celda más', () => {
+    expect(editorRows({ kind: 'strength', usesWeight: false, usesBand: true })).toEqual([
+      ['reps', 'band'],
+      ['added'],
+    ]);
+    expect(editorRows({ kind: 'strength', usesWeight: false, usesBand: false })).toEqual([
+      ['reps', 'added'],
+    ]);
+    expect(editorRows({ kind: 'timed', usesWeight: false, usesBand: false })).toEqual([
+      ['duration', 'added'],
+    ]);
+  });
+
+  it('cardio: la distancia sola y debajo minutos y segundos', () => {
+    expect(editorRows({ kind: 'cardio', usesWeight: false, usesBand: false })).toEqual([
+      ['distance'],
+      ['minutes', 'seconds'],
+    ]);
+  });
+});
+
+describe('focusAfterRemoving', () => {
+  it('quitando la serie del editor pasa a la siguiente pendiente', () => {
+    const sets = [makeSet({ done: true }), makeSet(), makeSet()];
+    const workout = makeWorkout([makeEntry({}, sets)]);
+    expect(focusAfterRemoving(workout, sets[1], sets[1].id, null)).toEqual({
+      setId: sets[2].id,
+      returnTo: null,
+    });
+  });
+
+  it('quitando una hecha que se corregía vuelve a la que estaba en curso', () => {
+    const sets = [makeSet({ done: true }), makeSet(), makeSet()];
+    const workout = makeWorkout([makeEntry({}, sets)]);
+    expect(focusAfterRemoving(workout, sets[0], sets[0].id, sets[1].id)).toEqual({
+      setId: sets[1].id,
+      returnTo: null,
+    });
+  });
+
+  it('quitando otra fila el editor se queda donde está', () => {
+    const sets = [makeSet({ done: true }), makeSet(), makeSet()];
+    const other = makeEntry({}, [makeSet()]);
+    const workout = makeWorkout([makeEntry({}, sets), other]);
+    expect(focusAfterRemoving(workout, sets[0], sets[1].id, null)).toEqual({
+      setId: sets[1].id,
+      returnTo: null,
+    });
+    expect(focusAfterRemoving(workout, other.sets[0], sets[1].id, null)).toEqual({
+      setId: sets[1].id,
+      returnTo: null,
+    });
+    // Corrigiendo la primera: se sigue volviendo a la segunda después.
+    expect(focusAfterRemoving(workout, sets[2], sets[0].id, sets[1].id)).toEqual({
+      setId: sets[0].id,
+      returnTo: sets[1].id,
+    });
+  });
+
+  it('si se quita la serie a la que se volvía, se vuelve a la que le sigue', () => {
+    const sets = [makeSet({ done: true }), makeSet(), makeSet()];
+    const workout = makeWorkout([makeEntry({}, sets)]);
+    expect(focusAfterRemoving(workout, sets[1], sets[0].id, sets[1].id)).toEqual({
+      setId: sets[0].id,
+      returnTo: sets[2].id,
+    });
   });
 });

@@ -15,20 +15,23 @@ import { ExerciseCard } from '@/components/session/exercise-card';
 import { RestTimerBar } from '@/components/session/rest-timer-bar';
 import {
   completesRecord,
+  focusAfterRemoving,
   INITIAL_FOCUS,
   nextPlanned,
   plannedSets,
   plannedUpdatesOnConfirm,
   resolveFocus,
   revealOffset,
+  sessionTitle,
+  workoutProgress,
   type FocusRequest,
 } from '@/components/session/session-logic';
-import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
+import { Button, IconButton } from '@/components/ui/button';
 import { confirmAsync, notify } from '@/components/ui/dialog';
 import { Screen, type ScreenScrollView } from '@/components/ui/screen';
+import { Sheet, SheetAction } from '@/components/ui/sheet';
 import { Txt } from '@/components/ui/txt';
-import { fontSize, radius, spacing, touchTarget, useTheme } from '@/constants/theme';
+import { fontSize, spacing, touchTarget, useTheme } from '@/constants/theme';
 import type { Db } from '@/db/database';
 import { getDataVersion, useDb, useQuery, useWrite } from '@/db/hooks';
 import { getExerciseBests, type ExerciseBests } from '@/db/records';
@@ -40,11 +43,9 @@ import {
   finishWorkout,
   isEditingWorkout,
   getActiveWorkout,
-  lastPerformedSets,
 } from '@/db/session';
 import type { SetRow, SetValues, WorkoutExerciseDetail } from '@/db/types';
-import { formatDayShort } from '@/domain/dates';
-import { summarizeSets } from '@/domain/format';
+import { todayIso } from '@/domain/dates';
 import { initRestTimer, startRestTimer, stopRestTimer, useHasRestTimer } from '@/services/rest-timer';
 
 /**
@@ -59,19 +60,15 @@ const NOTE_SAVE_DELAY_MS = 800;
 async function loadSession(db: Db) {
   const workout = await getActiveWorkout(db);
   if (!workout) return null;
-  // Por ejercicio de la sesión (id de workout_exercises): lo que hizo la última vez.
-  const lastTimes: Record<number, string> = {};
+  // Lo de la última vez no se muestra aparte: las series planificadas ya vienen con esos valores.
   // Por ejercicio (id de exercises): lo mejor antes de esta sesión, para marcar récords.
   const bests: Record<number, ExerciseBests> = {};
   for (const entry of workout.exercises) {
-    const sets = await lastPerformedSets(db, entry.exerciseId, workout.id);
-    const text = summarizeSets(sets, entry.exercise);
-    if (text) lastTimes[entry.id] = text;
     if (!(entry.exerciseId in bests)) {
       bests[entry.exerciseId] = await getExerciseBests(db, entry.exerciseId, workout.id);
     }
   }
-  return { workout, lastTimes, bests, editing: await isEditingWorkout(db, workout.id) };
+  return { workout, bests, editing: await isEditingWorkout(db, workout.id) };
 }
 
 function errorMessage(error: unknown): string {
@@ -139,6 +136,9 @@ export default function SessionScreen() {
   const [inert, setInert] = useState(false);
   const [noteDraft, setNoteDraft] = useState<string | null>(null);
   const [leaving, setLeaving] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  /** Ejercicios (id de workout_exercises) que el usuario abrió tocando su nombre. */
+  const [openedByHand, setOpenedByHand] = useState<ReadonlySet<number>>(() => new Set());
 
   // Copias para los toques, que pueden llegar antes del siguiente render.
   const writingNow = useRef(false);
@@ -214,8 +214,8 @@ export default function SessionScreen() {
 
   /**
    * Mueve el foco sin escribir nada: lo que se elige ya está en los datos que se muestran. El editor
-   * nuevo se abre bajo el dedo (su "Quitar serie" queda donde estaba la fila), así que también aquí
-   * se ignora un segundo toque.
+   * nuevo se abre bajo el dedo (su botón de quitar la serie queda cerca de donde estaba la fila, y
+   * al tocar un ejercicio cerrado, sus contadores), así que también aquí se ignora un segundo toque.
    */
   const requestFocus = (setId: number | null, returnTo: number | null) => {
     const holdId = shown.set?.id ?? null;
@@ -225,12 +225,14 @@ export default function SessionScreen() {
 
   /**
    * Escribe y después mueve el foco a `nextFocus(resultado)`. El foco queda pendiente hasta que los
-   * datos reflejan la escritura; mientras, se sigue viendo el editor actual, ocupado.
+   * datos reflejan la escritura; mientras, se sigue viendo el editor actual, ocupado. `returnTo` es
+   * la serie a la que vuelve el editor si queda corrigiendo una hecha.
    */
   const focusWrite = async <T,>(
     action: (db: Db) => Promise<T>,
     failure: string,
     nextFocus: (result: T) => number | null,
+    returnTo: number | null = null,
   ): Promise<boolean> => {
     if (isLocked()) return false;
     writingNow.current = true;
@@ -239,7 +241,7 @@ export default function SessionScreen() {
     const holdId = shown.set?.id ?? null;
     try {
       const result = await write(action);
-      setFocus({ setId: nextFocus(result), minVersion: getDataVersion(), holdId, returnTo: null });
+      setFocus({ setId: nextFocus(result), minVersion: getDataVersion(), holdId, returnTo });
       blockInputFor(INPUT_COOLDOWN_MS);
       return true;
     } catch (error) {
@@ -314,6 +316,16 @@ export default function SessionScreen() {
     requestFocus(focus.returnTo, null);
   };
 
+  // Abrir o cerrar a mano no escribe ni mueve el editor, y bajo el dedo queda el mismo nombre: no
+  // pasa por el bloqueo de toques, así se pueden abrir varios seguidos.
+  const toggleByHand = (entryId: number) => {
+    setOpenedByHand((current) => {
+      const next = new Set(current);
+      if (!next.delete(entryId)) next.add(entryId);
+      return next;
+    });
+  };
+
   const handleAddSet = (entry: WorkoutExerciseDetail) => {
     void focusWrite(
       (db) => addPlannedSet(db, entry.id),
@@ -333,11 +345,13 @@ export default function SessionScreen() {
       });
       if (!ok) return;
     }
-    const nextId = set.done ? focus.returnTo : (nextPlanned(workout, set)?.set.id ?? null);
+    // Se quita desde el editor o manteniendo presionada una fila; si es otra, el editor no se mueve.
+    const next = focusAfterRemoving(workout, set, shown.set?.id ?? null, focus.returnTo);
     await focusWrite(
       (db) => deleteSet(db, set.id),
       "Couldn't remove the set",
-      () => nextId,
+      () => next.setId,
+      next.returnTo,
     );
   };
 
@@ -464,98 +478,152 @@ export default function SessionScreen() {
     return (
       <Screen>
         <Stack.Screen options={{ title: 'Workout' }} />
-        <Card>
+        <View style={styles.empty}>
           <Txt variant="heading">No workout in progress</Txt>
           <Txt color="textSecondary">Start one from the Train tab.</Txt>
-          <Button title="Go back" onPress={leave} />
-        </Card>
+        </View>
+        <Button title="Go back" onPress={leave} />
       </Screen>
     );
   }
 
+  const focusedSetId = shown.set?.id ?? null;
+  const progress = workoutProgress(workout);
+
   return (
-    <Screen scrollRef={scrollRef} footer={hasTimer ? <RestTimerBar inert={inert} /> : undefined}>
+    <Screen
+      scrollRef={scrollRef}
+      top={progress.total > 0 ? <SessionProgress {...progress} /> : undefined}
+      footer={hasTimer ? <RestTimerBar inert={inert} /> : undefined}>
       <Stack.Screen
         options={{
-          title: formatDayShort(workout.date),
+          title: sessionTitle(workout, todayIso()),
+          // "Finish" queda solo arriba; descartar, que casi no se usa, va en el menú.
           headerRight: () => (
-            <Button title={editing ? 'Save' : 'Finish'} variant="ghost" onPress={() => void finish()} />
+            <View style={styles.headerActions}>
+              <Button
+                title={editing ? 'Save' : 'Finish'}
+                variant="ghost"
+                onPress={() => void finish()}
+              />
+              <IconButton
+                icon="more_vert"
+                label="More options"
+                color="textSecondary"
+                onPress={() => setMenuOpen(true)}
+              />
+            </View>
           ),
         }}
       />
 
       <View style={[styles.content, inert && styles.inert]}>
-        {workout.title ? (
-          <Txt variant="label" color="textSecondary">
-            {workout.title}
-          </Txt>
-        ) : null}
-
         {workout.exercises.length === 0 ? (
-          <Card>
+          <View style={styles.empty}>
             <Txt variant="bodyStrong">Empty workout</Txt>
             <Txt color="textSecondary">Add the first exercise to start logging sets.</Txt>
-          </Card>
+          </View>
         ) : null}
 
-        {workout.exercises.map((entry) => (
-          <ExerciseCard
-            key={entry.id}
-            entry={entry}
-            lastTime={data.lastTimes[entry.id] ?? null}
-            bests={data.bests[entry.exerciseId] ?? null}
-            focusedSetId={shown.set?.id ?? null}
-            busy={busy}
-            onSelectSet={handleSelect}
-            onConfirmSet={(e, set, values) => void handleConfirm(e, set, values)}
-            onCancelEdit={handleCancelEdit}
-            onAddSet={handleAddSet}
-            onRemoveSet={(set) => void handleRemoveSet(set)}
-            onEditorLayout={handleEditorLayout}
-          />
-        ))}
+        {workout.exercises.length > 0 ? (
+          <View>
+            {workout.exercises.map((entry) => (
+              <ExerciseCard
+                key={entry.id}
+                entry={entry}
+                bests={data.bests[entry.exerciseId] ?? null}
+                focusedSetId={focusedSetId}
+                busy={busy}
+                openedByHand={openedByHand.has(entry.id)}
+                onToggleOpen={toggleByHand}
+                onSelectSet={handleSelect}
+                onConfirmSet={(e, set, values) => void handleConfirm(e, set, values)}
+                onCancelEdit={handleCancelEdit}
+                onAddSet={handleAddSet}
+                onRemoveSet={(set) => void handleRemoveSet(set)}
+                onEditorLayout={handleEditorLayout}
+              />
+            ))}
+          </View>
+        ) : null}
 
-        <Button title="Add exercise" icon="add" variant="secondary" onPress={openPicker} />
+        <Button
+          title="Add exercise"
+          icon="add"
+          variant="ghost"
+          onPress={openPicker}
+          style={styles.inlineAction}
+        />
 
         <TextInput
           accessibilityLabel="Workout note"
-          placeholder="Workout note (optional)"
+          placeholder="Add a note"
           placeholderTextColor={colors.textMuted}
           // El borrador se queda: así el texto no parpadea mientras la base se vuelve a leer.
           value={noteDraft ?? workout.note ?? ''}
           onChangeText={changeNote}
           onBlur={flushNote}
           returnKeyType="done"
-          style={[
-            styles.note,
-            { color: colors.text, backgroundColor: colors.surface, borderColor: colors.border },
-          ]}
-        />
-
-        <Button
-          title={editing ? 'Save changes' : 'Finish workout'}
-          icon={editing ? 'check' : 'flag'}
-          onPress={() => void finish()}
-        />
-        <Button
-          title={editing ? 'Discard changes' : 'Discard workout'}
-          variant="danger"
-          onPress={() => void discard()}
+          style={[styles.note, { color: colors.text, borderBottomColor: colors.border }]}
         />
       </View>
+
+      <Sheet visible={menuOpen} onClose={() => setMenuOpen(false)}>
+        <SheetAction
+          title={editing ? 'Discard changes' : 'Discard workout'}
+          icon="delete"
+          destructive
+          onPress={() => {
+            // La hoja se cierra antes de preguntar: la confirmación no queda detrás de ella.
+            setMenuOpen(false);
+            void discard();
+          }}
+        />
+      </Sheet>
     </Screen>
   );
 }
 
+/** Línea fina bajo la barra de arriba: series hechas sobre todas las de la sesión. */
+function SessionProgress({ done, total }: { done: number; total: number }) {
+  const { colors } = useTheme();
+  return (
+    <View
+      accessible
+      accessibilityRole="progressbar"
+      accessibilityLabel={`${done} of ${total} sets done`}
+      accessibilityValue={{ min: 0, max: total, now: done }}
+      style={[styles.progressTrack, { backgroundColor: colors.border }]}>
+      <View
+        style={[
+          styles.progressFill,
+          { backgroundColor: colors.accent, width: `${Math.round((done / total) * 100)}%` },
+        ]}
+      />
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
-  // El mismo espacio entre bloques que deja `Screen`.
-  content: { gap: spacing.lg },
+  content: { gap: spacing.sm },
   inert: { pointerEvents: 'none' },
+  empty: { gap: spacing.xs },
+  headerActions: { flexDirection: 'row', alignItems: 'center' },
+  // Con los márgenes de la pantalla, alineada con el contenido.
+  progressTrack: {
+    height: 3,
+    marginHorizontal: spacing.lg,
+    borderRadius: 2,
+    overflow: 'hidden',
+  },
+  progressFill: { height: '100%', borderRadius: 2 },
+  // Alineado con el texto de arriba, sin el relleno del botón.
+  inlineAction: { alignSelf: 'flex-start', paddingHorizontal: 0 },
+  // Sin caja: solo una línea fina abajo, para que no compita con las series.
   note: {
     minHeight: touchTarget,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: radius.md,
-    paddingHorizontal: spacing.md,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 0,
     fontSize: fontSize.body,
   },
 });

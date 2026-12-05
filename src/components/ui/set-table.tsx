@@ -7,7 +7,8 @@ import type { SetValues } from '@/db/types';
 import { Txt } from './txt';
 
 const NUMBER_WIDTH = 36;
-const TRAILING_WIDTH = 44;
+/** Cabe la marca PR junto al ✓ de una serie hecha. */
+const TRAILING_WIDTH = 52;
 
 /** Encabezado de la tabla de series: "Set", y el nombre de cada columna. */
 export function SetTableHeader({ columns }: { columns: readonly SetColumn[] }) {

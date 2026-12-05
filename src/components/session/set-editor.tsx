@@ -8,7 +8,14 @@ import { Txt } from '@/components/ui/txt';
 import { radius, spacing, useTheme } from '@/constants/theme';
 import type { Exercise, ExerciseKind, SetRow, SetValues } from '@/db/types';
 
-import { allowsAddedWeight, canComplete, toHalfReps, valuesToSave } from './session-logic';
+import {
+  allowsAddedWeight,
+  canComplete,
+  editorRows,
+  toHalfReps,
+  valuesToSave,
+  type EditorField,
+} from './session-logic';
 
 const MISSING_VALUE: Record<ExerciseKind, string> = {
   strength: 'Enter the reps before marking it done.',
@@ -101,45 +108,140 @@ export function SetEditor({
     update({ durationS: Math.floor(current / 60) * 60 + Math.round(value) });
   };
 
-  // El botón y la fila del título ocupan el mismo alto y el botón va al centro, lejos de la X: un
-  // segundo toque rápido no cae sobre "Quitar", ni al cerrar sobre "Hecho".
-  const addedWeightField = !addedWeight ? null : weightField === 'closed' ? (
-    <Button
-      title="Add weight"
-      icon="add"
-      variant="ghost"
-      onPress={() => setWeightField('opening')}
-      style={styles.addWeight}
-    />
-  ) : (
-    <View>
-      <View style={styles.weightHeader}>
-        <Txt variant="label" color="textSecondary">
-          Added weight
-        </Txt>
-        <IconButton
-          icon="close"
-          label="Remove added weight"
-          color="textSecondary"
-          onPress={removeWeight}
-        />
-      </View>
-      <View style={styles.field}>
-        <Stepper
-          label="Added weight"
-          value={draft.weightKg ?? null}
-          onChange={(value) => update({ weightKg: value })}
-          // Vacío = sin peso agregado.
-          onClear={() => update({ weightKg: null })}
-          step={0.5}
-          max={500}
-          unit="kg"
-          size="md"
-          autoFocus={weightField === 'opening'}
-        />
-      </View>
-    </View>
-  );
+  const field = (name: EditorField): React.ReactNode => {
+    switch (name) {
+      case 'weight':
+        return (
+          <Stepper
+            label="Weight"
+            value={draft.weightKg ?? null}
+            onChange={(value) => update({ weightKg: value })}
+            // Vacío = peso corporal.
+            onClear={() => update({ weightKg: null })}
+            step={0.5}
+            max={500}
+            unit="kg"
+            size="stretch"
+          />
+        );
+      case 'reps':
+        // Admite medias (10.5, de una sesión anterior o escrita); + y − van de a una entera.
+        return (
+          <Stepper
+            label="Reps"
+            value={draft.reps ?? null}
+            onChange={(value) => update({ reps: toHalfReps(value) })}
+            step={1}
+            snapToStep
+            max={1000}
+            unit="reps"
+            size="stretch"
+          />
+        );
+      case 'band':
+        return (
+          <Stepper
+            label="Reps with band"
+            value={draft.bandReps ?? null}
+            onChange={(value) => update({ bandReps: toHalfReps(value) })}
+            onClear={() => update({ bandReps: null })}
+            step={1}
+            snapToStep
+            max={1000}
+            unit="with band"
+            size="stretch"
+          />
+        );
+      case 'added':
+        // Cerrado es un botón centrado en su celda; abierto, el título con la X va arriba, en la
+        // esquina. Un segundo toque rápido sobre el botón cae en el título, no en la X ni en "+".
+        return weightField === 'closed' ? (
+          <Button
+            title="Added weight"
+            icon="add"
+            variant="ghost"
+            onPress={() => setWeightField('opening')}
+            style={styles.addWeight}
+          />
+        ) : (
+          <>
+            <View style={styles.weightHeader}>
+              <Txt variant="caption" color="textSecondary" numberOfLines={1} style={styles.flex}>
+                Added weight
+              </Txt>
+              <IconButton
+                icon="close"
+                label="Remove added weight"
+                color="textMuted"
+                size={SMALL_BUTTON}
+                onPress={removeWeight}
+              />
+            </View>
+            <Stepper
+              label="Added weight"
+              value={draft.weightKg ?? null}
+              onChange={(value) => update({ weightKg: value })}
+              // Vacío = sin peso agregado.
+              onClear={() => update({ weightKg: null })}
+              step={0.5}
+              max={500}
+              unit="kg"
+              size="stretch"
+              autoFocus={weightField === 'opening'}
+            />
+          </>
+        );
+      case 'duration':
+        return (
+          <Stepper
+            label="Seconds"
+            value={duration}
+            onChange={(value) => update({ durationS: Math.round(value) })}
+            step={5}
+            max={3600}
+            unit="s"
+            size="stretch"
+          />
+        );
+      case 'distance':
+        return (
+          <Stepper
+            label="Distance"
+            value={draft.distanceKm ?? null}
+            onChange={(value) => update({ distanceKm: value })}
+            onClear={() => update({ distanceKm: null })}
+            step={0.1}
+            max={500}
+            unit="km"
+            size="stretch"
+          />
+        );
+      case 'minutes':
+        return (
+          <Stepper
+            label="Minutes"
+            value={minutes}
+            onChange={setMinutes}
+            step={1}
+            max={1440}
+            unit="min"
+            size="stretch"
+          />
+        );
+      case 'seconds':
+        return (
+          <Stepper
+            label="Seconds"
+            value={seconds}
+            onChange={setSeconds}
+            step={1}
+            max={59}
+            unit="s"
+            size="stretch"
+          />
+        );
+    }
+  };
 
   return (
     <View
@@ -152,113 +254,26 @@ export function SetEditor({
         <Txt variant="label" color="accent">
           {correcting ? `Edit set ${number}` : `Set ${number}`}
         </Txt>
-        <Button title="Remove set" variant="danger" icon="delete" onPress={onDelete} />
+        {/* Chico y en gris: el editor se abre bajo el dedo y "Quitar" no debe ser lo que más llama. */}
+        <IconButton
+          icon="delete"
+          label="Remove set"
+          color="textMuted"
+          size={SMALL_BUTTON}
+          onPress={onDelete}
+        />
       </View>
 
-      {exercise.kind === 'strength' ? (
-        <>
-          {exercise.usesWeight ? (
-            <View style={styles.field}>
-              <Stepper
-                label="Weight"
-                value={draft.weightKg ?? null}
-                onChange={(value) => update({ weightKg: value })}
-                // Vacío = peso corporal.
-                onClear={() => update({ weightKg: null })}
-                step={0.5}
-                max={500}
-                unit="kg"
-                size="lg"
-              />
+      {editorRows(exercise).map((row) => (
+        // Abajo alineados: si el peso agregado se abre con su título, los contadores siguen parejos.
+        <View key={row.join('-')} style={styles.row}>
+          {row.map((name) => (
+            <View key={name} style={styles.cell}>
+              {field(name)}
             </View>
-          ) : null}
-          {/* Admite medias (10.5, de una sesión anterior o escrita); + y − van de a una entera. */}
-          <View style={styles.field}>
-            <Stepper
-              label="Reps"
-              value={draft.reps ?? null}
-              onChange={(value) => update({ reps: toHalfReps(value) })}
-              step={1}
-              snapToStep
-              max={1000}
-              unit="reps"
-              size="lg"
-            />
-          </View>
-          {exercise.usesBand ? (
-            <View style={styles.field}>
-              <Stepper
-                label="Reps with band"
-                value={draft.bandReps ?? null}
-                onChange={(value) => update({ bandReps: toHalfReps(value) })}
-                onClear={() => update({ bandReps: null })}
-                step={1}
-                snapToStep
-                max={1000}
-                unit="with band"
-                size="md"
-              />
-            </View>
-          ) : null}
-          {addedWeightField}
-        </>
-      ) : null}
-
-      {exercise.kind === 'timed' ? (
-        <>
-          <View style={styles.field}>
-            <Stepper
-              label="Seconds"
-              value={duration}
-              onChange={(value) => update({ durationS: Math.round(value) })}
-              step={5}
-              max={3600}
-              unit="s"
-              size="lg"
-            />
-          </View>
-          {addedWeightField}
-        </>
-      ) : null}
-
-      {exercise.kind === 'cardio' ? (
-        <>
-          <View style={styles.field}>
-            <Stepper
-              label="Distance"
-              value={draft.distanceKm ?? null}
-              onChange={(value) => update({ distanceKm: value })}
-              onClear={() => update({ distanceKm: null })}
-              step={0.1}
-              max={500}
-              unit="km"
-              size="lg"
-            />
-          </View>
-          <View style={styles.field}>
-            <Stepper
-              label="Minutes"
-              value={minutes}
-              onChange={setMinutes}
-              step={1}
-              max={1440}
-              unit="min"
-              size="lg"
-            />
-          </View>
-          <View style={styles.field}>
-            <Stepper
-              label="Seconds"
-              value={seconds}
-              onChange={setSeconds}
-              step={1}
-              max={59}
-              unit="s"
-              size="lg"
-            />
-          </View>
-        </>
-      ) : null}
+          ))}
+        </View>
+      ))}
 
       {correcting ? (
         <View style={styles.actions}>
@@ -268,7 +283,7 @@ export function SetEditor({
             size="lg"
             disabled={busy}
             onPress={onCancel}
-            style={styles.action}
+            style={styles.flex}
           />
           <Button
             title="Save"
@@ -276,7 +291,7 @@ export function SetEditor({
             size="lg"
             loading={busy}
             onPress={pressDone}
-            style={styles.action}
+            style={styles.flex}
           />
         </View>
       ) : (
@@ -286,28 +301,40 @@ export function SetEditor({
   );
 }
 
+/** Botones chicos del editor (quitar la serie, quitar el peso): con el margen de toque llegan a 48. */
+const SMALL_BUTTON = 36;
+
 const styles = StyleSheet.create({
+  // Sale un poco hacia los lados de la tabla, para que los contadores tengan más ancho.
   editor: {
-    borderWidth: 2,
-    borderRadius: radius.md,
+    marginHorizontal: -spacing.sm,
+    marginVertical: spacing.xs,
+    borderWidth: 1.5,
+    borderRadius: radius.lg,
     padding: spacing.md,
     gap: spacing.md,
   },
+  flex: { flex: 1 },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    marginVertical: -spacing.xs,
   },
-  field: { alignItems: 'center' },
-  addWeight: { alignSelf: 'center' },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    gap: spacing.sm,
+  },
+  cell: { flex: 1, minWidth: 0 },
+  addWeight: { alignSelf: 'center', paddingHorizontal: spacing.sm },
   weightHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    paddingLeft: spacing.xs,
   },
   actions: {
     flexDirection: 'row',
     gap: spacing.sm,
   },
-  action: { flex: 1 },
 });

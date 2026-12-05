@@ -17,8 +17,11 @@ export interface StepperProps {
   max?: number;
   /** Unidad que se muestra bajo el número, por ejemplo "kg" o "reps". */
   unit?: string;
-  /** `lg` para la serie actual, `md` para el resto. */
-  size?: 'md' | 'lg';
+  /**
+   * `lg` y `md` tienen ancho fijo. `stretch` llena la celda en que va y el número toma lo que sobra
+   * entre los botones: así caben dos contadores lado a lado en el editor de la serie.
+   */
+  size?: 'md' | 'lg' | 'stretch';
   /** Nombre del campo para lectores de pantalla, por ejemplo "Peso". */
   label: string;
   /**
@@ -34,6 +37,12 @@ export interface StepperProps {
   /** Abre el teclado en el campo al aparecer. */
   autoFocus?: boolean;
 }
+
+/**
+ * Número de `stretch`: en una celda de unos 170 dp, con los dos botones, "102.5" cabe con 32 y
+ * no con el `display` de 40.
+ */
+const STRETCH_FONT_SIZE = 32;
 
 function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
@@ -106,10 +115,13 @@ export function Stepper({
 
   const endEditing = () => setDraft(null);
 
+  const stretch = size === 'stretch';
   const buttonSize = size === 'lg' ? 56 : 44;
+  const numberSize =
+    size === 'lg' ? fontSize.display : stretch ? STRETCH_FONT_SIZE : fontSize.heading;
 
   return (
-    <View style={styles.row}>
+    <View style={[styles.row, stretch && styles.stretchRow]}>
       <IconButton
         icon="remove"
         label={`Decrease ${label.toLowerCase()}`}
@@ -118,7 +130,8 @@ export function Stepper({
         onPress={() => bump(-1)}
         disabled={value !== null && value <= min}
       />
-      <View style={[styles.valueBox, { width: size === 'lg' ? 132 : 84 }]}>
+      <View
+        style={[styles.valueBox, stretch ? styles.stretchValue : { width: size === 'lg' ? 132 : 84 }]}>
         <TextInput
           accessibilityLabel={label}
           keyboardType="decimal-pad"
@@ -134,11 +147,11 @@ export function Stepper({
           onSubmitEditing={endEditing}
           style={[
             styles.input,
-            { color: colors.text, fontSize: size === 'lg' ? fontSize.display : fontSize.heading },
+            { color: colors.text, fontSize: numberSize },
           ]}
         />
         {unit ? (
-          <Txt variant="caption" color="textSecondary">
+          <Txt variant="caption" color="textSecondary" numberOfLines={1}>
             {unit}
           </Txt>
         ) : null}
@@ -161,10 +174,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.sm,
   },
+  // Menos espacio entre botones y número: en `stretch` cada punto va para el número.
+  stretchRow: { alignSelf: 'stretch', gap: spacing.xs },
   // Ancho fijo: un campo de texto sin ancho crece distinto en cada plataforma y empuja el botón +.
   valueBox: {
     alignItems: 'center',
   },
+  // En `stretch` el ancho lo da la celda; minWidth 0 deja que se achique en vez de empujar el +.
+  stretchValue: { flex: 1, minWidth: 0 },
   input: {
     width: '100%',
     padding: 0,

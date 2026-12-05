@@ -4,13 +4,13 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { SettingsRow } from '@/components/history/settings-row';
-import { Card } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
 import { notify } from '@/components/ui/dialog';
 import { Icon } from '@/components/ui/icon';
 import { Screen } from '@/components/ui/screen';
 import { Segmented } from '@/components/ui/segmented';
 import { Txt } from '@/components/ui/txt';
-import { spacing } from '@/constants/theme';
+import { spacing, touchTarget, useTheme } from '@/constants/theme';
 import { useDb, useQuery } from '@/db/hooks';
 import {
   getThemePreference,
@@ -19,6 +19,7 @@ import {
   type ThemePreference,
 } from '@/services/appearance';
 import { shareBackup } from '@/services/backup-files';
+import { enableNotifications, useNotificationAccess } from '@/services/rest-timer';
 
 function message(error: unknown): string | undefined {
   return error instanceof Error ? error.message : undefined;
@@ -26,6 +27,8 @@ function message(error: unknown): string | undefined {
 
 export default function SettingsScreen() {
   const router = useRouter();
+  const { colors } = useTheme();
+  const access = useNotificationAccess();
   const db = useDb();
   const [exporting, setExporting] = useState(false);
   const [theme, setTheme] = useState(getThemePreference);
@@ -55,33 +58,38 @@ export default function SettingsScreen() {
 
   return (
     <Screen>
-      <Card>
-        <View style={styles.themeRow}>
-          <Icon name="dark_mode" size={24} color="accent" />
-          <View style={styles.themeText}>
-            <Txt variant="bodyStrong">Theme</Txt>
-            <Txt variant="label" color="textSecondary">
-              System follows the light or dark mode of your phone.
-            </Txt>
-          </View>
-        </View>
+      <View style={[styles.theme, { borderBottomColor: colors.border }]}>
+        <Txt variant="bodyStrong">Theme</Txt>
         <Segmented options={THEME_OPTIONS} value={theme} onChange={changeTheme} />
-      </Card>
-      <Card>
+      </View>
+      <View>
         <SettingsRow
           icon="ios_share"
           title="Export backup"
-          description="Your data lives only on this phone: save a copy (to Drive, for example) every now and then."
+          description="Save a copy of your data"
           busy={exporting}
+          opens={false}
           onPress={exportBackupFile}
         />
         <SettingsRow
           icon="upload_file"
           title="Import from a file"
-          description="Add workouts from a file, or restore a backup. You see what the file contains first."
+          description="Add workouts or restore a backup"
           onPress={() => router.push('/settings/import-file')}
         />
-      </Card>
+        {access.granted === false ? (
+          <View style={[styles.alerts, { borderBottomColor: colors.border }]}>
+            <Icon name="notifications_off" size={24} color="textSecondary" />
+            <View style={styles.alertsText}>
+              <Txt variant="bodyStrong">Rest alerts are off</Txt>
+              <Txt variant="caption" color="textMuted">
+                Turn on notifications to know when rest is over
+              </Txt>
+            </View>
+            <Button title="Turn on" variant="ghost" onPress={() => void enableNotifications()} />
+          </View>
+        ) : null}
+      </View>
       <Txt variant="caption" color="textMuted" center style={styles.footer}>
         {totals ? `${totals.workouts} workouts · ${totals.exercises} exercises` : ' '}
         {version ? `\nVersion ${version}` : ''}
@@ -92,6 +100,18 @@ export default function SettingsScreen() {
 
 const styles = StyleSheet.create({
   footer: { marginTop: spacing.sm },
-  themeRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg },
-  themeText: { flex: 1, gap: 2 },
+  theme: {
+    gap: spacing.md,
+    paddingBottom: spacing.lg,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  alerts: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.lg,
+    minHeight: touchTarget + 12,
+    paddingVertical: spacing.sm,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  alertsText: { flex: 1, gap: 2 },
 });

@@ -259,7 +259,7 @@ function syncCountdown(target: RestTimerState | null): void {
     if (target && target.endsAt > Date.now()) {
       showRestCountdown({
         endsAt: target.endsAt,
-        title: target.exerciseName ? `Rest · ${target.exerciseName}` : 'Rest',
+        label: target.exerciseName,
         text: nextUp,
         color: palette.light.accent,
       });

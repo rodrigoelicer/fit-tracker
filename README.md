@@ -117,10 +117,13 @@ npm run web         # versión web, solo para revisar pantallas en el navegador
 - `src/services/`: lo que toca el teléfono: temporizador con notificación y archivos de respaldo.
 - `src/components/`: componentes compartidos (`ui/`) y los de cada pantalla.
 - `modules/rest-countdown/`: módulo nativo propio (Kotlin, solo Android) con la notificación que
-  muestra la cuenta regresiva del descanso fuera de la app. La cuenta la dibuja el sistema, así que
-  sigue aunque la app esté cerrada. En Android 16.1 o más nuevo pide mostrarse como "actualización en
-  vivo" (la cuenta en la barra de estado); donde no existe, el sistema lo ignora. Expo lo enlaza
-  solo al compilar; en Expo Go y en web sus funciones no hacen nada.
+  muestra la cuenta regresiva del descanso fuera de la app. Mientras dura el descanso, un servicio en
+  primer plano la vuelve a publicar cada segundo con el tiempo en el título ("1:52 · Dumbbell curl"),
+  porque la isla de HyperOS muestra el título y no el cronómetro del sistema; al llegar a cero se
+  detiene solo. Pide mostrarse como "actualización en vivo" (isla de HyperOS, pastilla de la barra de
+  estado en Android 16.1+); donde no existe, el sistema lo ignora. Si Android no deja iniciar el
+  servicio, queda una notificación con el cronómetro del sistema. Expo lo enlaza solo al compilar; en
+  Expo Go y en web sus funciones no hacen nada.
 
 ## Datos
 

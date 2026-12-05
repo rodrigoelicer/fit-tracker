@@ -4,16 +4,20 @@
  * Estado a nivel de módulo (sin contexto de React); las pantallas lo leen con `useRestTimer()`.
  * El tiempo restante siempre sale de `endsAt - ahora`, nunca de contar ticks, así que no se desfasa
  * aunque la app pase un rato en segundo plano. El aviso con el teléfono bloqueado o en otra app lo da
- * una notificación local programada para `endsAt`. El estado se guarda en `settings` para que la
- * cuenta sobreviva a que se cierre la app.
+ * una notificación local programada para `endsAt`. Mientras corre, otra notificación muestra la cuenta
+ * regresiva fuera de la app (módulo nativo `rest-countdown`, solo en el APK). El estado se guarda en
+ * `settings` para que la cuenta sobreviva a que se cierre la app.
  */
 import * as Haptics from 'expo-haptics';
 import * as Notifications from 'expo-notifications';
 import { useEffect, useSyncExternalStore } from 'react';
 import { AppState, Linking, Platform } from 'react-native';
 
+import { palette } from '@/constants/theme';
 import type { Db } from '@/db/database';
 import { getSetting, setSetting } from '@/db/repo';
+
+import { hideRestCountdown, showRestCountdown } from '../../modules/rest-countdown';
 
 export interface RestTimerState {
   endsAt: number;
@@ -248,6 +252,25 @@ async function cancelNotification(id: string): Promise<void> {
   }
 }
 
+/** La cuenta regresiva fuera de la app: se muestra mientras el descanso corre y se quita si no. */
+function syncCountdown(target: RestTimerState | null): void {
+  if (!isNative) return;
+  try {
+    if (target && target.endsAt > Date.now()) {
+      showRestCountdown({
+        endsAt: target.endsAt,
+        title: target.exerciseName ? `Rest · ${target.exerciseName}` : 'Rest',
+        text: nextUp,
+        color: palette.light.accent,
+      });
+    } else {
+      hideRestCountdown();
+    }
+  } catch (error) {
+    console.warn('Could not update the rest countdown', error);
+  }
+}
+
 async function persist(db: Db): Promise<void> {
   const { state } = snapshot;
   const value: PersistedTimer | null = state ? { ...state, nextUp } : null;
@@ -262,6 +285,7 @@ async function persist(db: Db): Promise<void> {
 function syncNotification(db: Db): Promise<void> {
   return enqueue(async () => {
     const target = snapshot.state;
+    syncCountdown(target);
     if (scheduledId !== null) {
       const previous = scheduledId;
       scheduledId = null;

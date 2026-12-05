@@ -86,7 +86,7 @@ desde el menú de apps.
 Para apagarlo: `adb emu kill`. Para desinstalarlo todo: borrar `~/Library/Android`, `~/.android/avd`
 y `~/.gradle` (lo que descarga la compilación, unos 3 GB).
 
-Lo que en Expo Go se comporta distinto que en el APK (las dos cosas comprobadas en el emulador):
+Lo que en Expo Go se comporta distinto que en el APK (todo comprobado en el emulador):
 
 - El aviso de fin de descanso llega, pero puede retrasarse hasta un par de minutos: Expo Go no
   tiene el permiso de alarmas exactas. En el APK se programa como alarma exacta y llegó con menos
@@ -94,6 +94,8 @@ Lo que en Expo Go se comporta distinto que en el APK (las dos cosas comprobadas 
 - No se puede crear el canal de notificaciones propio ("Rest"); el aviso sale por el canal por
   defecto. En el APK el canal existe.
 - Tocar la notificación no trae la app al frente. En el APK sí.
+- No aparece la notificación con la cuenta regresiva del descanso: es código nativo propio
+  (`modules/rest-countdown`) y Expo Go solo trae sus módulos. Para probarla hay que compilar el APK.
 
 ## Comandos
 
@@ -114,6 +116,11 @@ npm run web         # versión web, solo para revisar pantallas en el navegador
   las notas en texto libre, fechas y formato.
 - `src/services/`: lo que toca el teléfono: temporizador con notificación y archivos de respaldo.
 - `src/components/`: componentes compartidos (`ui/`) y los de cada pantalla.
+- `modules/rest-countdown/`: módulo nativo propio (Kotlin, solo Android) con la notificación que
+  muestra la cuenta regresiva del descanso fuera de la app. La cuenta la dibuja el sistema, así que
+  sigue aunque la app esté cerrada. En Android 16.1 o más nuevo pide mostrarse como "actualización en
+  vivo" (la cuenta en la barra de estado); donde no existe, el sistema lo ignora. Expo lo enlaza
+  solo al compilar; en Expo Go y en web sus funciones no hacen nada.
 
 ## Datos
 

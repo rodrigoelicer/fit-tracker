@@ -46,3 +46,8 @@ phone-notes/
 
 # Notas reales de entrenamiento: datos privados, solo en este equipo
 src/domain/__fixtures__/notas.txt
+
+# Lo que genera Gradle al compilar los módulos nativos propios
+modules/*/android/build/
+modules/*/android/.gradle/
+modules/*/android/.cxx/

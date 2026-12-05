@@ -22,11 +22,8 @@ export interface HistoryYear {
   months: HistoryMonth[];
 }
 
-/** Lo que muestra la lista: un año, un mes de un año abierto, o una sesión o nota de un mes abierto. */
-export type HistoryRow =
-  | { type: 'year'; key: string; group: HistoryYear; expanded: boolean }
-  | { type: 'month'; key: string; month: HistoryMonth; expanded: boolean }
-  | HistoryItem;
+/** Lo que muestra la lista de un año: el encabezado de cada mes y, debajo, sus sesiones y notas. */
+export type HistoryRow = { type: 'month'; key: string; month: HistoryMonth } | HistoryItem;
 
 /** Junta sesiones y notas por fecha (más nuevas primero) y las agrupa por año y, dentro, por mes. */
 export function groupHistory(workouts: WorkoutDetail[], notes: DayNote[]): HistoryYear[] {
@@ -74,20 +71,18 @@ export function groupHistory(workouts: WorkoutDetail[], notes: DayNote[]): Histo
 }
 
 /**
- * Filas de la lista: todos los años, los meses de los años abiertos y las sesiones de los meses
- * abiertos. `expanded` trae las claves de lo abierto: el año ('2026') o el mes ('2026-11').
+ * Filas de la lista de un año, todo abierto: no hay meses plegados porque un año cabe en una
+ * lista y plegarlo escondía justo lo que se busca.
  */
-export function historyRows(years: HistoryYear[], expanded: ReadonlySet<string>): HistoryRow[] {
-  const rows: HistoryRow[] = [];
-  for (const group of years) {
-    const yearOpen = expanded.has(group.year);
-    rows.push({ type: 'year', key: `y${group.year}`, group, expanded: yearOpen });
-    if (!yearOpen) continue;
-    for (const month of group.months) {
-      const monthOpen = expanded.has(month.key);
-      rows.push({ type: 'month', key: `m${month.key}`, month, expanded: monthOpen });
-      if (monthOpen) rows.push(...month.items);
-    }
-  }
-  return rows;
+export function historyRows(year: HistoryYear | undefined): HistoryRow[] {
+  if (!year) return [];
+  return year.months.flatMap((month): HistoryRow[] => [
+    { type: 'month', key: `m${month.key}`, month },
+    ...month.items,
+  ]);
+}
+
+/** Los años con historial y cuántas sesiones tiene cada uno, para el selector de año. */
+export function historyYears(years: HistoryYear[]): { year: string; workouts: number }[] {
+  return years.map(({ year, workouts }) => ({ year, workouts }));
 }

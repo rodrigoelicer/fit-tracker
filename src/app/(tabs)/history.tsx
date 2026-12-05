@@ -1,16 +1,17 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { FlatList, StyleSheet, View } from 'react-native';
+import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 
 import { DayNoteRow } from '@/components/history/day-note-row';
-import { groupHistory, historyRows } from '@/components/history/group-history';
-import { WorkoutCard } from '@/components/history/workout-card';
+import { groupHistory, historyRows, historyYears } from '@/components/history/group-history';
+import { WorkoutRow } from '@/components/history/workout-card';
 import { Button } from '@/components/ui/button';
 import { confirmAsync } from '@/components/ui/dialog';
-import { GroupRow } from '@/components/ui/group-row';
+import { Icon } from '@/components/ui/icon';
 import { Screen } from '@/components/ui/screen';
+import { Sheet, SheetAction } from '@/components/ui/sheet';
 import { Txt } from '@/components/ui/txt';
-import { spacing } from '@/constants/theme';
+import { spacing, touchTarget, useTheme } from '@/constants/theme';
 import { listRecordEvents, type RecordEvent, type RecordMetric } from '@/db/records';
 import { deleteDayNote, listDayNotes, listWorkoutDetails } from '@/db/repo';
 import { useQuery, useWrite } from '@/db/hooks';
@@ -34,9 +35,10 @@ function plural(count: number, one: string, many: string): string {
 export default function HistoryScreen() {
   const router = useRouter();
   const write = useWrite();
-  // Claves de lo abierto: años ('2026') y meses ('2026-11'). Todo parte cerrado: con varios años
-  // de historial la lista completa es larga.
-  const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
+  const { colors } = useTheme();
+  // Un año a la vez, completo. null = el más reciente (el que haya cuando lleguen los datos).
+  const [pickedYear, setPickedYear] = useState<string | null>(null);
+  const [yearSheet, setYearSheet] = useState(false);
   const { data } = useQuery(async (db) => ({
     workouts: await listWorkoutDetails(db, { finishedOnly: true }),
     notes: await listDayNotes(db),
@@ -44,14 +46,11 @@ export default function HistoryScreen() {
   }));
 
   const years = data ? groupHistory(data.workouts, data.notes) : [];
-  const rows = historyRows(years, expanded);
-
-  const toggle = (key: string) =>
-    setExpanded((current) => {
-      const next = new Set(current);
-      if (!next.delete(key)) next.add(key);
-      return next;
-    });
+  const yearList = historyYears(years);
+  const shown = years.find((group) => group.year === pickedYear) ?? years[0];
+  const rows = historyRows(shown);
+  // Los encabezados de mes se quedan fijos arriba al desplazar.
+  const headerIndices = rows.flatMap((row, index) => (row.type === 'month' ? [index] : []));
   const recordsByWorkout = groupRecords(data?.records ?? []);
 
   const removeNote = async (note: DayNote) => {
@@ -65,7 +64,23 @@ export default function HistoryScreen() {
   };
 
   return (
-    <Screen title="History" scroll={false}>
+    <Screen
+      title="History"
+      scroll={false}
+      titleRight={
+        yearList.length > 1 && shown ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Year ${shown.year}, change`}
+            onPress={() => setYearSheet(true)}
+            style={({ pressed }) => [styles.yearButton, pressed && styles.pressed]}>
+            <Txt variant="bodyStrong" tabular>
+              {shown.year}
+            </Txt>
+            <Icon name="arrow_drop_down" size={24} color="textSecondary" />
+          </Pressable>
+        ) : undefined
+      }>
       {data && years.length === 0 ? (
         <View style={styles.empty}>
           <Txt variant="heading" center>
@@ -86,60 +101,76 @@ export default function HistoryScreen() {
           data={rows}
           keyExtractor={(row) => row.key}
           contentContainerStyle={styles.list}
+          stickyHeaderIndices={headerIndices}
           renderItem={({ item: row }) => {
-            if (row.type === 'year') {
-              return (
-                <View style={styles.group}>
-                  <GroupRow
-                    title={row.group.year}
-                    caption={plural(row.group.workouts, 'workout', 'workouts')}
-                    expanded={row.expanded}
-                    onPress={() => toggle(row.group.year)}
-                  />
-                </View>
-              );
-            }
             if (row.type === 'month') {
+              // Fondo opaco: el contenido que pasa por debajo no debe verse a través.
               return (
-                <View style={styles.group}>
-                  <GroupRow
-                    level="secondary"
-                    title={row.month.title}
-                    caption={plural(row.month.workouts, 'workout', 'workouts')}
-                    expanded={row.expanded}
-                    onPress={() => toggle(row.month.key)}
-                  />
+                <View
+                  style={[
+                    styles.monthHeader,
+                    { backgroundColor: colors.background, borderBottomColor: colors.border },
+                  ]}>
+                  <Txt variant="label" color="textSecondary" style={styles.monthName}>
+                    {row.month.title.split(' ')[0]}
+                  </Txt>
+                  <Txt variant="caption" color="textMuted" tabular>
+                    {plural(row.month.workouts, 'workout', 'workouts')}
+                  </Txt>
                 </View>
               );
             }
-            return (
-              <View style={styles.item}>
-                {row.type === 'workout' ? (
-                  <WorkoutCard
-                    workout={row.workout}
-                    records={recordsByWorkout.get(row.workout.id)}
-                    onPress={() =>
-                      router.push({
-                        pathname: '/workout/[id]',
-                        params: { id: String(row.workout.id) },
-                      })
-                    }
-                  />
-                ) : (
-                  <DayNoteRow note={row.note} onDelete={() => removeNote(row.note)} />
-                )}
-              </View>
+            return row.type === 'workout' ? (
+              <WorkoutRow
+                workout={row.workout}
+                records={recordsByWorkout.get(row.workout.id)}
+                onPress={() =>
+                  router.push({
+                    pathname: '/workout/[id]',
+                    params: { id: String(row.workout.id) },
+                  })
+                }
+              />
+            ) : (
+              <DayNoteRow note={row.note} onDelete={() => removeNote(row.note)} />
             );
           }}
         />
       )}
+      <Sheet visible={yearSheet} onClose={() => setYearSheet(false)} title="Year">
+        {yearList.map((item) => (
+          <SheetAction
+            key={item.year}
+            title={`${item.year} · ${plural(item.workouts, 'workout', 'workouts')}`}
+            icon={item.year === shown?.year ? 'check' : undefined}
+            onPress={() => {
+              setPickedYear(item.year);
+              setYearSheet(false);
+            }}
+          />
+        ))}
+      </Sheet>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
   list: { paddingBottom: spacing.xxl * 3 },
-  group: { marginBottom: spacing.sm },
-  item: { marginBottom: spacing.sm },
+  monthHeader: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
+    paddingTop: spacing.lg,
+    paddingBottom: spacing.sm,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  monthName: { fontWeight: '600' },
+  yearButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    minHeight: touchTarget,
+    paddingLeft: spacing.md,
+  },
+  pressed: { opacity: 0.6 },
   empty: { flex: 1, justifyContent: 'center', gap: spacing.lg, paddingBottom: spacing.xxl * 2 },
 });

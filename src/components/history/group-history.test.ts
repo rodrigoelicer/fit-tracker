@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { DayNote, WorkoutDetail } from '@/db/types';
 
-import { groupHistory, historyRows } from './group-history';
+import { groupHistory, historyRows, historyYears } from './group-history';
 
 const workout = (id: number, date: string) => ({ id, date }) as WorkoutDetail;
 const note = (id: number, date: string) => ({ id, date, text: 'x' }) as DayNote;
@@ -30,44 +30,30 @@ describe('groupHistory', () => {
 });
 
 describe('historyRows', () => {
-  it('con todo cerrado solo quedan los años', () => {
-    expect(historyRows(years, new Set()).map((row) => row.key)).toEqual(['y2026', 'y2022', 'y2021']);
-  });
-
-  it('un año abierto muestra sus meses cerrados; los demás años siguen cerrados', () => {
-    const rows = historyRows(years, new Set(['2026']));
-    expect(rows.map((row) => row.key)).toEqual([
-      'y2026',
-      'm2026-11',
-      'm2026-10',
-      'm2026-08',
-      'y2022',
-      'y2021',
-    ]);
-    expect(rows.filter((row) => row.type === 'year').map((row) => row.expanded)).toEqual([true, false, false]);
-    expect(rows.filter((row) => row.type === 'month').map((row) => row.expanded)).toEqual([false, false, false]);
-  });
-
-  it('un mes abierto muestra sus sesiones y notas; los otros meses del año no', () => {
-    const rows = historyRows(years, new Set(['2026', '2026-11']));
-    expect(rows.map((row) => row.key)).toEqual([
-      'y2026',
+  it('un año trae sus meses y, debajo de cada uno, sus sesiones y notas', () => {
+    expect(historyRows(years[0]).map((row) => row.key)).toEqual([
       'm2026-11',
       'w2',
       'w3',
       'n1',
       'm2026-10',
+      'w4',
       'm2026-08',
-      'y2022',
-      'y2021',
+      'n2',
     ]);
   });
 
-  it('un mes abierto no se muestra si su año está cerrado', () => {
-    expect(historyRows(years, new Set(['2026-11'])).map((row) => row.key)).toEqual([
-      'y2026',
-      'y2022',
-      'y2021',
+  it('sin año no hay filas', () => {
+    expect(historyRows(undefined)).toEqual([]);
+  });
+});
+
+describe('historyYears', () => {
+  it('lista los años, del más nuevo al más antiguo, con sus sesiones', () => {
+    expect(historyYears(years)).toEqual([
+      { year: '2026', workouts: 3 },
+      { year: '2022', workouts: 1 },
+      { year: '2021', workouts: 1 },
     ]);
   });
 });

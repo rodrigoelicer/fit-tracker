@@ -2,9 +2,16 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
-import { groupExercises, summaryCaption } from '@/components/exercises/exercise-list';
+import {
+  EXERCISE_SORTS,
+  groupExercises,
+  sortExercises,
+  summaryCaption,
+  type ExerciseSort,
+} from '@/components/exercises/exercise-list';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { Chips } from '@/components/ui/chips';
 import { GroupRow } from '@/components/ui/group-row';
 import { OpenArrow } from '@/components/ui/icon';
 import { Screen } from '@/components/ui/screen';
@@ -18,11 +25,12 @@ export default function ExercisesScreen() {
   const router = useRouter();
   const { colors } = useTheme();
   const [query, setQuery] = useState('');
+  // Por defecto, los más hechos primero.
+  const [sort, setSort] = useState<ExerciseSort>('count');
   // Las categorías parten cerradas, igual que los años del historial.
   const [expanded, setExpanded] = useState<ReadonlySet<ExerciseCategory>>(new Set());
-  // Por nombre, no por fecha: así cada ejercicio queda siempre en el mismo lugar de su grupo.
   const { data } = useQuery((db) => listExerciseSummaries(db, 'name'));
-  const groups = groupExercises(data ?? [], query);
+  const groups = groupExercises(sortExercises(data ?? [], sort), query);
   // Al buscar se abren todas: un resultado escondido en una categoría cerrada no sirve.
   const searching = query.trim().length > 0;
 
@@ -52,6 +60,7 @@ export default function ExercisesScreen() {
           { color: colors.text, backgroundColor: colors.surface, borderColor: colors.border },
         ]}
       />
+      <Chips options={EXERCISE_SORTS} value={sort} onChange={setSort} label="Sort by" />
 
       {data !== undefined && groups.length === 0 ? (
         <Txt color="textSecondary">

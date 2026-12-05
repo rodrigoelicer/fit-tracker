@@ -55,6 +55,39 @@ export function categoryTitle(category: ExerciseCategory): string {
   return GROUPS.find((group) => group.category === category)?.title ?? category;
 }
 
+export type ExerciseSort = 'count' | 'recent' | 'name';
+
+/** Los órdenes de la pestaña de ejercicios; el primero es el que se usa al abrirla. */
+export const EXERCISE_SORTS: { key: ExerciseSort; label: string }[] = [
+  { key: 'count', label: 'Most done' },
+  { key: 'recent', label: 'Recent' },
+  { key: 'name', label: 'A–Z' },
+];
+
+function byName(a: ExerciseSummary, b: ExerciseSummary): number {
+  return a.exercise.name.localeCompare(b.exercise.name, 'es', { sensitivity: 'base' });
+}
+
+/**
+ * Ordena los ejercicios: por cantidad de sesiones (más hechos primero), por la última vez (más
+ * recientes primero; los que nunca se hicieron, al final) o por nombre. A igual valor, por nombre.
+ */
+export function sortExercises(summaries: readonly ExerciseSummary[], sort: ExerciseSort): ExerciseSummary[] {
+  const sorted = [...summaries];
+  if (sort === 'count') return sorted.sort((a, b) => b.sessions - a.sessions || byName(a, b));
+  if (sort === 'recent') {
+    return sorted.sort((a, b) => {
+      if (a.lastDate !== b.lastDate) {
+        if (a.lastDate === null) return 1;
+        if (b.lastDate === null) return -1;
+        return a.lastDate < b.lastDate ? 1 : -1;
+      }
+      return byName(a, b);
+    });
+  }
+  return sorted.sort(byName);
+}
+
 export interface ExerciseGroup {
   category: ExerciseCategory;
   title: string;

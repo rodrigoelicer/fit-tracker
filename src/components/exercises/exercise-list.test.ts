@@ -9,6 +9,7 @@ import {
   exerciseType,
   findSameName,
   groupExercises,
+  sortExercises,
   summaryCaption,
 } from './exercise-list';
 
@@ -110,6 +111,42 @@ describe('exerciseType y categoryTitle', () => {
       'Calisthenics',
       'Cardio',
     ]);
+  });
+});
+
+describe('sortExercises', () => {
+  const at = (name: string, sessions: number, lastDate: string | null): ExerciseSummary => ({
+    ...summary(name, 'fuerza', sessions),
+    lastDate,
+  });
+  const list = [
+    at('Squats', 10, '2022-02-22'),
+    at('Bench press', 17, '2022-03-04'),
+    at('Abs', 0, null),
+    at('Curl', 10, '2026-11-30'),
+  ];
+
+  it('por cantidad: más sesiones primero y, a igual cantidad, por nombre', () => {
+    expect(names(sortExercises(list, 'count'))).toEqual(['Bench press', 'Curl', 'Squats', 'Abs']);
+  });
+
+  it('por la última vez: lo más reciente primero y lo que nunca se hizo al final', () => {
+    expect(names(sortExercises(list, 'recent'))).toEqual(['Curl', 'Bench press', 'Squats', 'Abs']);
+  });
+
+  it('por nombre, sin distinguir mayúsculas', () => {
+    expect(names(sortExercises([...list, at('bulgarian split squats', 1, null)], 'name'))).toEqual([
+      'Abs',
+      'Bench press',
+      'bulgarian split squats',
+      'Curl',
+      'Squats',
+    ]);
+  });
+
+  it('no cambia la lista recibida', () => {
+    sortExercises(list, 'name');
+    expect(names(list)).toEqual(['Squats', 'Bench press', 'Abs', 'Curl']);
   });
 });
 

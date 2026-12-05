@@ -5,8 +5,8 @@ export type ChartRange = '3m' | '1y' | 'all';
 
 /** En el orden del selector, del más corto al más largo. */
 export const CHART_RANGES: { key: ChartRange; label: string; months: number | null }[] = [
-  { key: '3m', label: '3 months', months: 3 },
-  { key: '1y', label: '1 year', months: 12 },
+  { key: '3m', label: '3M', months: 3 },
+  { key: '1y', label: '1Y', months: 12 },
   { key: 'all', label: 'All', months: null },
 ];
 

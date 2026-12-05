@@ -35,15 +35,15 @@ export function Button({
   const { colors } = useTheme();
 
   const background: Record<ButtonVariant, string> = {
-    primary: colors.accent,
+    primary: colors.primary,
     secondary: colors.surfaceAlt,
     ghost: 'transparent',
     danger: 'transparent',
   };
   const foreground: Record<ButtonVariant, ColorName> = {
-    primary: 'onAccent',
+    primary: 'onPrimary',
     secondary: 'text',
-    ghost: 'accent',
+    ghost: 'text',
     danger: 'danger',
   };
   const inactive = disabled || loading;

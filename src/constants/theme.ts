@@ -6,21 +6,25 @@ import { useColorScheme } from 'react-native';
  */
 export const palette = {
   light: {
-    background: '#F4F5F7',
-    surface: '#FFFFFF',
-    surfaceAlt: '#ECEEF2',
-    border: '#DDE0E6',
-    text: '#14161A',
-    textSecondary: '#5A606B',
-    textMuted: '#8A909C',
+    background: '#FFFFFF',
+    surface: '#F4F4F5',
+    surfaceAlt: '#EAEAED',
+    border: '#E4E4E7',
+    text: '#0A0A0B',
+    textSecondary: '#52525B',
+    textMuted: '#82828B',
+    /** Solo para datos: gráficos, la serie en curso, récords. La interfaz va en grises. */
     accent: '#3D4EE6',
-    accentSoft: '#E4E7FD',
+    accentSoft: '#E8EAFD',
     /** Tono más claro del acento, para la parte secundaria de una barra (reps con banda). */
     accentTint: '#A8AFF4',
     onAccent: '#FFFFFF',
+    /** Botón principal de la pantalla: negro en claro, blanco en oscuro. */
+    primary: '#0A0A0B',
+    onPrimary: '#FFFFFF',
     /** Cambio a favor (subió). */
     positive: '#16794C',
-    /** Cambio en contra (bajó). */
+    /** Cambio en contra (bajó) y errores de un formulario. */
     negative: '#C2410C',
     danger: '#C62828',
     /** Un color por tipo de entrenamiento (mapa de calor). Siempre acompañados de una leyenda. */
@@ -29,17 +33,19 @@ export const palette = {
     catCardio: '#D97706',
   },
   dark: {
-    background: '#0E0F12',
-    surface: '#1A1C21',
-    surfaceAlt: '#24272E',
-    border: '#31353D',
-    text: '#F2F3F5',
-    textSecondary: '#AEB4BF',
-    textMuted: '#7C828D',
+    background: '#0A0A0B',
+    surface: '#17171A',
+    surfaceAlt: '#232327',
+    border: '#27272B',
+    text: '#F4F4F5',
+    textSecondary: '#A1A1AA',
+    textMuted: '#71717A',
     accent: '#8C97FF',
-    accentSoft: '#262B52',
-    accentTint: '#535A90',
-    onAccent: '#0E0F12',
+    accentSoft: '#20233A',
+    accentTint: '#4E5590',
+    onAccent: '#0A0A0B',
+    primary: '#F4F4F5',
+    onPrimary: '#0A0A0B',
     positive: '#4ADE80',
     negative: '#FB923C',
     danger: '#F87171',
@@ -69,13 +75,13 @@ export const radius = {
 } as const;
 
 export const fontSize = {
-  caption: 12,
+  caption: 13,
   label: 14,
   body: 16,
   heading: 20,
   title: 28,
   /** Números grandes: temporizador, valor de la serie actual. */
-  display: 44,
+  display: 40,
 } as const;
 
 /** Alto mínimo de cualquier cosa que se toca: la app se usa con una mano entre series. */

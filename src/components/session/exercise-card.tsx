@@ -177,7 +177,7 @@ export function ExerciseCard({
                 <Txt variant="bodyStrong" style={styles.flex}>
                   {text}
                 </Txt>
-                {record ? <RecordBadge metric={record} compact /> : null}
+                {record ? <RecordBadge metric={record} /> : null}
                 <Icon name="check" size={22} color="positive" />
               </Pressable>
             );

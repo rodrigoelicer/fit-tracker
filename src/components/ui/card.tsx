@@ -9,10 +9,13 @@ export interface CardProps {
   style?: StyleProp<ViewStyle>;
 }
 
-/** Superficie con fondo, borde redondeado y relleno. */
+/**
+ * Superficie con fondo, sin borde. Úsala poco: las pantallas agrupan con espacio y líneas finas, y
+ * una superficie destaca solo lo que tiene que destacar.
+ */
 export function Card({ children, onPress, style }: CardProps) {
   const { colors } = useTheme();
-  const base = [styles.card, { backgroundColor: colors.surface, borderColor: colors.border }, style];
+  const base = [styles.card, { backgroundColor: colors.surface }, style];
   if (!onPress) return <View style={base}>{children}</View>;
   return (
     <Pressable
@@ -27,7 +30,6 @@ export function Card({ children, onPress, style }: CardProps) {
 const styles = StyleSheet.create({
   card: {
     borderRadius: radius.lg,
-    borderWidth: StyleSheet.hairlineWidth,
     padding: spacing.lg,
     gap: spacing.sm,
   },

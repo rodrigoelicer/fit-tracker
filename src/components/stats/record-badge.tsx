@@ -1,33 +1,29 @@
 import { StyleSheet, View } from 'react-native';
 
-import { Icon } from '@/components/ui/icon';
 import { Txt } from '@/components/ui/txt';
-import { spacing } from '@/constants/theme';
+import { radius, useTheme } from '@/constants/theme';
 import { recordLabel, type RecordMetric } from '@/db/records';
 
 export interface RecordBadgeProps {
   metric: RecordMetric;
-  /** Solo el ícono, sin el texto. */
-  compact?: boolean;
 }
 
-/** Marca en línea de "esto fue un récord personal". */
-export function RecordBadge({ metric, compact }: RecordBadgeProps) {
+/** Marca chica de "esto fue un récord personal": "PR" en el color de los datos. */
+export function RecordBadge({ metric }: RecordBadgeProps) {
+  const { colors } = useTheme();
   return (
     <View
       accessible
       accessibilityLabel={`Record: ${recordLabel(metric)}`}
-      style={styles.badge}>
-      <Icon name="emoji_events" size={16} color="positive" />
-      {compact ? null : (
-        <Txt variant="caption" color="positive">
-          Record
-        </Txt>
-      )}
+      style={[styles.badge, { backgroundColor: colors.accentSoft }]}>
+      <Txt variant="caption" color="accent" style={styles.text}>
+        PR
+      </Txt>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  badge: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+  badge: { borderRadius: radius.sm - 2, paddingHorizontal: 6, paddingVertical: 1 },
+  text: { fontSize: 11, lineHeight: 15, fontWeight: '700' },
 });

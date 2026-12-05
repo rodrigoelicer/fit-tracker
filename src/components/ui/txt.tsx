@@ -42,8 +42,8 @@ const styles = StyleSheet.create({
   body: { fontSize: fontSize.body, lineHeight: 22, fontWeight: '400' },
   bodyStrong: { fontSize: fontSize.body, lineHeight: 22, fontWeight: '600' },
   label: { fontSize: fontSize.label, lineHeight: 20, fontWeight: '500' },
-  caption: { fontSize: fontSize.caption, lineHeight: 16, fontWeight: '500' },
-  display: { fontSize: fontSize.display, lineHeight: 50, fontWeight: '700' },
+  caption: { fontSize: fontSize.caption, lineHeight: 18, fontWeight: '500' },
+  display: { fontSize: fontSize.display, lineHeight: 46, fontWeight: '700', letterSpacing: -0.5 },
   tabular: { fontVariant: ['tabular-nums'] },
   center: { textAlign: 'center' },
 });

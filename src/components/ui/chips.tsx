@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { radius, spacing, useTheme } from '@/constants/theme';
+import { spacing, useTheme } from '@/constants/theme';
 
 import { Txt } from './txt';
 
@@ -12,7 +12,10 @@ export interface ChipsProps<T extends string> {
   label?: string;
 }
 
-/** Una opción entre pocas, como botones redondeados en fila (periodo de un gráfico, orden de una lista). */
+/**
+ * Una opción entre pocas, como palabras en fila: la elegida en el color del texto y subrayada, el
+ * resto en gris. Sin bordes ni fondos (periodo de un gráfico: "3M 1Y All").
+ */
 export function Chips<T extends string>({ options, value, onChange, label }: ChipsProps<T>) {
   const { colors } = useTheme();
   return (
@@ -25,14 +28,13 @@ export function Chips<T extends string>({ options, value, onChange, label }: Chi
             accessibilityRole="button"
             accessibilityLabel={label ? `${label}: ${option.label}` : option.label}
             accessibilityState={{ selected: active }}
-            hitSlop={6}
+            hitSlop={{ top: 10, bottom: 10, left: 6, right: 6 }}
             onPress={() => onChange(option.key)}
-            style={[
-              styles.chip,
-              { borderColor: active ? colors.accent : colors.border },
-              active && { backgroundColor: colors.accentSoft },
-            ]}>
-            <Txt variant="label" color={active ? 'accent' : 'textSecondary'}>
+            style={styles.chip}>
+            <Txt
+              variant="label"
+              color={active ? 'text' : 'textMuted'}
+              style={[styles.text, active && { borderBottomColor: colors.text }]}>
               {option.label}
             </Txt>
           </Pressable>
@@ -43,12 +45,7 @@ export function Chips<T extends string>({ options, value, onChange, label }: Chi
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  chip: {
-    minHeight: 36,
-    paddingHorizontal: spacing.md,
-    justifyContent: 'center',
-    borderRadius: radius.pill,
-    borderWidth: 1,
-  },
+  row: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.lg },
+  chip: { minHeight: 32, justifyContent: 'center' },
+  text: { borderBottomWidth: 2, borderBottomColor: 'transparent', paddingBottom: 2, fontWeight: '600' },
 });

@@ -46,7 +46,7 @@ export function WorkoutCard({ workout, records, onPress }: WorkoutCardProps) {
                   <Txt variant="body" color="textMuted">{`  ${item.label}`}</Txt>
                 ) : null}
               </Txt>
-              {record ? <RecordBadge metric={record} compact /> : null}
+              {record ? <RecordBadge metric={record} /> : null}
             </View>
             {summary ? (
               <Txt variant="label" color="textSecondary" tabular style={styles.summary}>

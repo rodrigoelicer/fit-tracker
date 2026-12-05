@@ -11,6 +11,7 @@ import {
   rangePhrase,
   type ChartRange,
 } from '@/components/stats/chart-range';
+import { groupingFor, groupItems } from '@/components/stats/chart-groups';
 import { buildMetrics, describeSession, repSegments } from '@/components/stats/exercise-metrics';
 import { buildTiles } from '@/components/stats/exercise-tiles';
 import { RangePicker } from '@/components/stats/range-picker';
@@ -25,7 +26,7 @@ import { radius, spacing, touchTarget, useTheme } from '@/constants/theme';
 import { useQuery, useWrite } from '@/db/hooks';
 import { adjustExerciseRest, getExercise, REST_SECONDS_MAX, updateExercise } from '@/db/repo';
 import { getExerciseSeries } from '@/db/stats';
-import { formatDayAuto, formatDayWithYear, todayIso } from '@/domain/dates';
+import { formatDayAuto, todayIso } from '@/domain/dates';
 import { formatClock } from '@/domain/format';
 
 export default function ExerciseScreen() {
@@ -46,8 +47,9 @@ export default function ExerciseScreen() {
   const [metricKey, setMetricKey] = useState<string | null>(null);
   // Sin elegir todavía: se abre en 3 meses, o en un periodo más largo si ahí no hay qué dibujar.
   const [rangeKey, setRangeKey] = useState<ChartRange | null>(null);
-  // Se guarda la sesión (no el índice) para que siga seleccionada al cambiar de métrica.
-  const [selectedWorkoutId, setSelectedWorkoutId] = useState<number | null>(null);
+  // Se guarda la clave (no el índice) de la sesión, semana o mes, para que siga elegida al cambiar
+  // de métrica.
+  const [selectedKey, setSelectedKey] = useState<string | null>(null);
 
   if (data === undefined) return <Screen>{null}</Screen>;
   if (data === null) {
@@ -65,10 +67,13 @@ export default function ExerciseScreen() {
   const range = rangeKey ?? defaultRange(metric.items.map((item) => item.point.date), today);
   const items = filterByRange(metric.items, (item) => item.point.date, range, today);
   const domain = rangeDomain(range, items.map((item) => item.point.date), today);
-  const found = items.findIndex((item) => item.point.workoutId === selectedWorkoutId);
-  const selectedIndex = found >= 0 ? found : items.length - 1;
-  const selected = items[selectedIndex];
-  const select = (index: number) => setSelectedWorkoutId(items[index].point.workoutId);
+  // En barras de periodos largos, una barra por semana o por mes con el promedio por sesión.
+  const grouping = groupingFor(range, metric.kind);
+  const entries = groupItems(items, grouping);
+  const found = entries.findIndex((entry) => entry.key === selectedKey);
+  const selectedIndex = found >= 0 ? found : entries.length - 1;
+  const selected = entries[selectedIndex];
+  const select = (index: number) => setSelectedKey(entries[index].key);
   const stacked = metric.stacked === true;
   const isStrength = exercise.kind === 'strength';
 
@@ -139,7 +144,7 @@ export default function ExerciseScreen() {
               from={domain.from}
               to={domain.to}
               alignStart={range === 'all'}
-              points={items.map((i) => ({ date: i.point.date, value: i.value }))}
+              points={entries.map((e) => ({ date: e.date, value: e.value }))}
               selectedIndex={selectedIndex}
               onSelect={select}
               formatY={metric.formatAxis}
@@ -150,11 +155,11 @@ export default function ExerciseScreen() {
               from={domain.from}
               to={domain.to}
               alignStart={range === 'all'}
-              bars={items.map((i) => ({
-                date: i.point.date,
+              bars={entries.map((e) => ({
+                date: e.date,
                 segments: metric.key === 'reps'
-                  ? repSegments(i.point, colors, stacked)
-                  : [{ value: i.value, fill: colors.accent }],
+                  ? repSegments(e.point, colors, stacked)
+                  : [{ value: e.value, fill: colors.accent }],
               }))}
               selectedIndex={selectedIndex}
               onSelect={select}
@@ -194,11 +199,18 @@ export default function ExerciseScreen() {
         {selected ? (
           <View style={styles.detail}>
             <Txt variant="caption" color="textSecondary">
-              {formatDayWithYear(selected.point.date)}
+              {grouping === 'session'
+                ? selected.title
+                : `${selected.title} · ${selected.sessions} ${selected.sessions === 1 ? 'workout' : 'workouts'}`}
             </Txt>
             <Txt variant="bodyStrong" tabular>
               {metric.formatValue(selected.point)}
             </Txt>
+            {grouping === 'session' ? null : (
+              <Txt variant="caption" color="textMuted">
+                Average per workout
+              </Txt>
+            )}
           </View>
         ) : null}
       </Card>

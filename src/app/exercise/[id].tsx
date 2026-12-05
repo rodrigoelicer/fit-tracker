@@ -1,6 +1,6 @@
 import { Stack, useRouter, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Switch, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { BarChart } from '@/components/charts/bar-chart';
 import { LineChart } from '@/components/charts/line-chart';
@@ -21,6 +21,7 @@ import { Card } from '@/components/ui/card';
 import { OpenArrow } from '@/components/ui/icon';
 import { Screen } from '@/components/ui/screen';
 import { Segmented } from '@/components/ui/segmented';
+import { Toggle } from '@/components/ui/toggle';
 import { Txt } from '@/components/ui/txt';
 import { radius, spacing, touchTarget, useTheme } from '@/constants/theme';
 import { useQuery, useWrite } from '@/db/hooks';
@@ -261,22 +262,18 @@ export default function ExerciseScreen() {
           <>
             <View style={styles.settingRow}>
               <Txt>Uses weight</Txt>
-              <Switch
-                accessibilityLabel="Uses weight"
+              <Toggle
+                label="Uses weight"
                 value={exercise.usesWeight}
                 onValueChange={(usesWeight) => write((db) => updateExercise(db, exercise.id, { usesWeight }))}
-                trackColor={{ true: colors.accent, false: colors.border }}
-                thumbColor={colors.surface}
               />
             </View>
             <View style={styles.settingRow}>
               <Txt>Uses resistance band</Txt>
-              <Switch
-                accessibilityLabel="Uses resistance band"
+              <Toggle
+                label="Uses resistance band"
                 value={exercise.usesBand}
                 onValueChange={(usesBand) => write((db) => updateExercise(db, exercise.id, { usesBand }))}
-                trackColor={{ true: colors.accent, false: colors.border }}
-                thumbColor={colors.surface}
               />
             </View>
           </>

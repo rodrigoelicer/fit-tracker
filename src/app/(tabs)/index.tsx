@@ -23,7 +23,7 @@ import { formatAgo, todayIso } from '@/domain/dates';
 async function loadHome(db: Db) {
   const active = await getActiveWorkout(db);
   // Las rutinas leen todo el historial: con una sesión en curso no se muestran, así que no se leen.
-  const routines = active ? [] : await listRoutines(db, 5);
+  const routines = active ? [] : await listRoutines(db, 4);
   const today = todayIso();
   // Mismo día del mes anterior: la comparación justa de "cómo voy este mes".
   const comparison = await getMonthComparison(db, today, today);

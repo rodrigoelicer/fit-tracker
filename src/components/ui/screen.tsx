@@ -38,6 +38,11 @@ export interface ScreenProps {
    * descanso va ahí la versión chica del temporizador.
    */
   footer?: React.ReactNode;
+  /**
+   * Franja fija arriba, fuera del scroll (bajo la barra superior nativa en las pantallas apiladas):
+   * por ejemplo el avance de la sesión.
+   */
+  top?: React.ReactNode;
   /** Referencia al scroll de la pantalla, para desplazarlo desde afuera (`scrollTo`). */
   scrollRef?: React.RefObject<ScreenScrollView | null>;
   contentStyle?: StyleProp<ViewStyle>;
@@ -53,6 +58,7 @@ export function Screen({
   titleRight,
   scroll = true,
   footer: ownFooter,
+  top,
   scrollRef,
   contentStyle,
 }: ScreenProps) {
@@ -101,6 +107,7 @@ export function Screen({
       behavior="padding"
       keyboardVerticalOffset={headerHeight}
       style={[styles.root, { backgroundColor: colors.background }]}>
+      {top}
       {scroll ? (
         <ScrollView
           ref={scrollRef}
@@ -116,6 +123,14 @@ export function Screen({
           {children}
         </View>
       )}
+      {/* Las pestañas no tienen barra superior: sin este fondo, lo que se desplaza pasa por detrás
+          de la hora y los íconos de la barra de estado. */}
+      {title ? (
+        <View
+          pointerEvents="none"
+          style={[styles.statusBar, { height: insets.top, backgroundColor: colors.background }]}
+        />
+      ) : null}
       {footer ? (
         <View
           style={[
@@ -136,6 +151,7 @@ export function Screen({
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
+  statusBar: { position: 'absolute', top: 0, left: 0, right: 0 },
   fill: { flex: 1 },
   content: {
     paddingHorizontal: spacing.lg,

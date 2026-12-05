@@ -5,6 +5,7 @@ import {
   addMonths,
   daysInMonth,
   endOfMonth,
+  formatAgo,
   formatDayLong,
   formatDayShort,
   formatMonthYear,
@@ -56,5 +57,29 @@ describe('dates', () => {
     expect(monthName('2026-11-27')).toBe('November');
     expect(formatDayShort('2026-11-25')).toBe('Wed 25 Nov');
     expect(formatDayShort('2026-08-02')).toBe('Sun 2 Aug');
+  });
+});
+
+describe('formatAgo', () => {
+  const today = '2026-12-04';
+  it('hoy, ayer y días', () => {
+    expect(formatAgo('2026-12-04', today)).toBe('today');
+    expect(formatAgo('2026-12-05', today)).toBe('today');
+    expect(formatAgo('2026-12-03', today)).toBe('yesterday');
+    expect(formatAgo('2026-12-02', today)).toBe('2 days ago');
+    expect(formatAgo('2026-11-21', today)).toBe('13 days ago');
+  });
+  it('semanas de 14 a 59 días', () => {
+    expect(formatAgo('2026-11-20', today)).toBe('2 weeks ago');
+    expect(formatAgo('2026-10-07', today)).toBe('8 weeks ago');
+  });
+  it('meses desde 60 días hasta menos de 2 años', () => {
+    expect(formatAgo('2026-10-05', today)).toBe('2 months ago');
+    expect(formatAgo('2026-06-04', today)).toBe('6 months ago');
+    expect(formatAgo('2024-12-05', today)).toBe('24 months ago');
+  });
+  it('años desde 2 años', () => {
+    expect(formatAgo('2024-12-04', today)).toBe('2 years ago');
+    expect(formatAgo('2021-12-04', today)).toBe('5 years ago');
   });
 });

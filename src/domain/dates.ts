@@ -103,3 +103,28 @@ export function monthName(iso: string): string {
 export function formatMonthYear(iso: string): string {
   return `${monthName(iso)} ${parts(iso).year}`;
 }
+
+/** Días de calendario entre dos fechas (redondeado: un cambio de hora no suma ni resta un día). */
+function daysBetween(from: string, to: string): number {
+  return Math.round((parseIsoDate(to).getTime() - parseIsoDate(from).getTime()) / 86_400_000);
+}
+
+/**
+ * Hace cuánto fue una fecha, en una palabra o dos: "today", "yesterday", "5 days ago", "3 weeks
+ * ago", "4 months ago", "2 years ago". Cuanto más antigua, más gruesa la unidad: "hace 40 días" no
+ * dice más que "hace 6 semanas". Una fecha futura cuenta como hoy.
+ */
+export function formatAgo(iso: string, today = todayIso()): string {
+  const days = daysBetween(iso, today);
+  if (days <= 0) return 'today';
+  if (days === 1) return 'yesterday';
+  if (days < 14) return `${days} days ago`;
+  if (days < 60) return `${Math.floor(days / 7)} weeks ago`;
+  // Se redondea (no se trunca) para que 60 días sean 2 meses y 730 días, 2 años, sin "1 months".
+  if (days < 730) return `${Math.round(days / 30.4375)} months ago`;
+  // Los años se cuentan en el calendario (aniversarios), no en días: 730 días pueden ser 1,999 años.
+  const a = parts(iso);
+  const b = parts(today);
+  const anniversary = b.month > a.month || (b.month === a.month && b.day >= a.day);
+  return `${Math.max(2, b.year - a.year - (anniversary ? 0 : 1))} years ago`;
+}

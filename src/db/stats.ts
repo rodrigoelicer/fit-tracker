@@ -3,7 +3,7 @@ import { addMonths, daysInMonth, endOfMonth, monthKey, startOfMonth } from '@/do
 
 import type { Db } from './database';
 import { listExercises } from './repo';
-import type { Exercise } from './types';
+import type { Exercise, SetValues } from './types';
 
 export interface DateRange {
   /** Inclusive. */
@@ -347,4 +347,102 @@ export async function listExerciseSummaries(
     if (b.lastDate) return 1;
     return byName(a.exercise, b.exercise);
   });
+}
+
+/**
+ * Las series hechas de un ejercicio, agrupadas por sesión (id del entrenamiento), en el orden en
+ * que se hicieron. Con esto la lista de sesiones de un ejercicio las resume con `summarizeSets`.
+ */
+export async function getExerciseSessionSets(
+  db: Db,
+  exerciseId: number,
+): Promise<Map<number, SetValues[]>> {
+  const rows = await db.getAllAsync<{
+    workoutId: number;
+    weightKg: number | null;
+    reps: number | null;
+    bandReps: number | null;
+    durationS: number | null;
+    distanceKm: number | null;
+  }>(
+    `SELECT w.id AS workoutId, s.weight_kg AS weightKg, s.reps AS reps, s.band_reps AS bandReps,
+            s.duration_s AS durationS, s.distance_km AS distanceKm
+     FROM sets s
+     JOIN workout_exercises we ON we.id = s.workout_exercise_id
+     JOIN workouts w ON w.id = we.workout_id
+     WHERE we.exercise_id = ? AND s.done = 1
+     ORDER BY w.date, w.id, we.position, we.id, s.position, s.id`,
+    [exerciseId],
+  );
+  const sessions = new Map<number, SetValues[]>();
+  for (const { workoutId, ...values } of rows) {
+    const list = sessions.get(workoutId) ?? [];
+    list.push(values);
+    sessions.set(workoutId, list);
+  }
+  return sessions;
+}
+
+/** Lo mejor de la última sesión de un ejercicio, en crudo: la pantalla elige qué número mostrar. */
+export interface LastSessionValues {
+  date: string;
+  topWeightKg: number | null;
+  /** Mejor serie en repeticiones sin ayuda (las de banda no entran). */
+  bestReps: number | null;
+  bestDurationS: number | null;
+  distanceKm: number;
+  totalDurationS: number;
+}
+
+/**
+ * La última sesión (con series hechas) de cada ejercicio con historial, en una sola consulta para
+ * que la lista de ejercicios no haga una por fila. La última es la de fecha más alta y, a igual
+ * fecha, la de id más alto. Los ejercicios sin historial no aparecen.
+ */
+export async function getLastSessionValues(db: Db): Promise<Map<number, LastSessionValues>> {
+  const rows = await db.getAllAsync<{
+    exerciseId: number;
+    date: string;
+    topWeightKg: number | null;
+    bestReps: number | null;
+    bestDurationS: number | null;
+    distanceKm: number | null;
+    totalDurationS: number | null;
+  }>(
+    `WITH done AS (
+       SELECT we.exercise_id AS exerciseId, w.id AS workoutId, w.date AS date,
+              s.weight_kg AS weightKg, s.reps AS reps, s.duration_s AS durationS,
+              s.distance_km AS distanceKm
+       FROM sets s
+       JOIN workout_exercises we ON we.id = s.workout_exercise_id
+       JOIN workouts w ON w.id = we.workout_id
+       WHERE s.done = 1
+     ),
+     latest AS (
+       SELECT exerciseId, workoutId FROM (
+         SELECT exerciseId, workoutId,
+                ROW_NUMBER() OVER (PARTITION BY exerciseId ORDER BY date DESC, workoutId DESC) AS n
+         FROM (SELECT DISTINCT exerciseId, workoutId, date FROM done)
+       ) WHERE n = 1
+     )
+     SELECT d.exerciseId AS exerciseId, MAX(d.date) AS date, MAX(d.weightKg) AS topWeightKg,
+            MAX(d.reps) AS bestReps, MAX(d.durationS) AS bestDurationS,
+            SUM(d.distanceKm) AS distanceKm, SUM(d.durationS) AS totalDurationS
+     FROM done d
+     JOIN latest l ON l.exerciseId = d.exerciseId AND l.workoutId = d.workoutId
+     GROUP BY d.exerciseId`,
+  );
+  return new Map(
+    rows.map((row) => [
+      row.exerciseId,
+      {
+        date: row.date,
+        topWeightKg: row.topWeightKg,
+        bestReps: row.bestReps,
+        bestDurationS: row.bestDurationS,
+        distanceKm: round2(row.distanceKm ?? 0),
+        totalDurationS: row.totalDurationS ?? 0,
+      },
+    ]),
+  );
 }

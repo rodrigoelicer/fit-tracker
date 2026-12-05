@@ -6,6 +6,8 @@ import { startWorkout } from './session';
 import {
   comparisonRanges,
   getExerciseSeries,
+  getExerciseSessionSets,
+  getLastSessionValues,
   getMonthComparison,
   listExerciseSummaries,
 } from './stats';
@@ -261,5 +263,57 @@ describe('listExerciseSummaries', () => {
     expect((await listExerciseSummaries(db)).slice(0, 3).map((s) => s.exercise.name)).toEqual([
       'dips', 'Dumbbell curl', 'Squats',
     ]);
+  });
+});
+
+describe('getExerciseSessionSets', () => {
+  it('agrupa las series hechas por sesión y deja fuera las no hechas', async () => {
+    const db = await createMigratedTestDb();
+    const curl = (await findExerciseByName(db, 'Dumbbell curl'))!;
+    const w1 = await log(db, '2026-11-01', { 'Dumbbell curl': [{ weightKg: 8, reps: 12 }] });
+    const w2 = await log(db, '2026-11-10', {
+      'Dumbbell curl': [{ weightKg: 10, reps: 10 }, { weightKg: 12, reps: 8 }],
+    });
+    const we = await addWorkoutExercise(db, w2, curl.id);
+    await addSet(db, we, { weightKg: 50, reps: 1 }, { done: false });
+    await log(db, '2026-11-12', { Squats: [{ weightKg: 5, reps: 5 }] });
+
+    const sessions = await getExerciseSessionSets(db, curl.id);
+    expect([...sessions.keys()]).toEqual([w1, w2]);
+    expect(sessions.get(w1)).toEqual([{ weightKg: 8, reps: 12, bandReps: null, durationS: null, distanceKm: null }]);
+    expect(sessions.get(w2)!.map((s) => [s.weightKg, s.reps])).toEqual([[10, 10], [12, 8]]);
+  });
+});
+
+describe('getLastSessionValues', () => {
+  it('da lo mejor de la última sesión de cada ejercicio con historial, en una consulta', async () => {
+    const db = await createMigratedTestDb();
+    await log(db, '2026-11-01', { 'Dumbbell curl': [{ weightKg: 20, reps: 5 }], 'Pull ups': [{ reps: 12 }] });
+    await log(db, '2026-11-10', {
+      'Dumbbell curl': [{ weightKg: 10, reps: 10 }, { weightKg: 12, reps: 8 }],
+      'Pull ups': [{ reps: 6, bandReps: 4 }, { reps: 9, bandReps: 2 }],
+      'Dead hang': [{ durationS: 30 }, { durationS: 55 }],
+      Running: [{ distanceKm: 3, durationS: 900 }, { distanceKm: 3.2, durationS: 1000 }],
+    });
+    // Una sesión más nueva pero sin series hechas no cuenta.
+    const planned = await createWorkout(db, { date: '2026-11-20' });
+    const we = await addWorkoutExercise(db, planned, (await findExerciseByName(db, 'Dumbbell curl'))!.id);
+    await addSet(db, we, { weightKg: 99, reps: 1 }, { done: false });
+
+    const last = await getLastSessionValues(db);
+    const id = async (name: string) => (await findExerciseByName(db, name))!.id;
+    expect(last.get(await id('Dumbbell curl'))).toMatchObject({ date: '2026-11-10', topWeightKg: 12, bestReps: 10 });
+    expect(last.get(await id('Pull ups'))).toMatchObject({ bestReps: 9, topWeightKg: null });
+    expect(last.get(await id('Dead hang'))).toMatchObject({ bestDurationS: 55 });
+    expect(last.get(await id('Running'))).toMatchObject({ distanceKm: 6.2, totalDurationS: 1900 });
+    expect(last.has(await id('Squats'))).toBe(false);
+  });
+
+  it('a igual fecha gana la sesión más nueva', async () => {
+    const db = await createMigratedTestDb();
+    await log(db, '2026-11-10', { 'Dumbbell curl': [{ weightKg: 30, reps: 5 }] });
+    await log(db, '2026-11-10', { 'Dumbbell curl': [{ weightKg: 10, reps: 5 }] });
+    const last = await getLastSessionValues(db);
+    expect(last.get((await findExerciseByName(db, 'Dumbbell curl'))!.id)?.topWeightKg).toBe(10);
   });
 });

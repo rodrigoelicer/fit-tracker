@@ -108,9 +108,10 @@ export function MonthCard({ month, onChangeMonth }: MonthCardProps) {
         // Misma altura que la tabla cargada para que la pantalla no salte.
         <View style={styles.placeholder} />
       ) : nothingThisMonth ? (
-        <View style={styles.empty}>
-          <Txt color="textSecondary">{`No workouts in ${monthName(shown)}`}</Txt>
-        </View>
+        // Una línea: a comienzos de mes un bloque alto y vacío ocupaba media pantalla.
+        <Txt color="textSecondary" style={styles.empty}>
+          {`No workouts in ${monthName(shown)}`}
+        </Txt>
       ) : (
         <View style={styles.table}>
           <View
@@ -159,5 +160,5 @@ const styles = StyleSheet.create({
   current: { textAlign: 'right' },
   previous: { textAlign: 'right' },
   placeholder: { minHeight: touchTarget * PLACEHOLDER_ROWS, justifyContent: 'center' },
-  empty: { minHeight: touchTarget * 2, justifyContent: 'center' },
+  empty: { marginTop: spacing.xs },
 });

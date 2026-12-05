@@ -12,8 +12,10 @@ export default function ProgressScreen() {
 
   return (
     <Screen title="Progress" contentStyle={{ gap: spacing.xl }}>
-      <MonthCard month={month} onChangeMonth={setMonth} />
+      {/* El mapa primero: es lo más visual y sigue a la semana del inicio. El mes ya se resume
+          en el inicio; aquí va su detalle. */}
       <ConsistencyHeatmap />
+      <MonthCard month={month} onChangeMonth={setMonth} />
       <ExercisesSection />
     </Screen>
   );

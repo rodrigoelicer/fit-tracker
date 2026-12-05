@@ -2,33 +2,42 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useRef } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { latestRecord, weekDays } from '@/components/home/home-stats';
+import { ProgressGlance, RecentRecordRow } from '@/components/home/progress-glance';
 import { plural } from '@/components/session/session-logic';
 import { Button, IconButton } from '@/components/ui/button';
 import { notify } from '@/components/ui/dialog';
 import { Icon, OpenArrow } from '@/components/ui/icon';
 import { Screen } from '@/components/ui/screen';
 import { Txt } from '@/components/ui/txt';
-import { radius, spacing, touchTarget, useTheme } from '@/constants/theme';
+import { radius, spacing, useTheme } from '@/constants/theme';
+import { getConsistency } from '@/db/consistency';
 import type { Db } from '@/db/database';
 import { useQuery, useWrite } from '@/db/hooks';
+import { listRecordEvents } from '@/db/records';
 import { getActiveWorkout, listRoutines, startWorkout, type Routine } from '@/db/session';
 import { getMonthComparison } from '@/db/stats';
 import type { WorkoutDetail } from '@/db/types';
-import { addMonths, formatAgo, monthName, todayIso } from '@/domain/dates';
+import { formatAgo, todayIso } from '@/domain/dates';
 
 async function loadHome(db: Db) {
   const active = await getActiveWorkout(db);
   // Las rutinas leen todo el historial: con una sesión en curso no se muestran, así que no se leen.
-  const routines = active ? [] : await listRoutines(db, 6);
+  const routines = active ? [] : await listRoutines(db, 5);
   const today = todayIso();
   // Mismo día del mes anterior: la comparación justa de "cómo voy este mes".
   const comparison = await getMonthComparison(db, today, today);
   const days = comparison.lines.find((line) => line.key === 'days');
+  // Una semana basta: la de hoy. La racha se cuenta igual en todo el historial.
+  const consistency = await getConsistency(db, today, 1);
   return {
     active,
     routines,
     today,
     month: { current: days?.current ?? 0, previous: days?.previous ?? 0 },
+    week: weekDays(consistency.weeks.at(-1)?.days ?? [], today),
+    streakWeeks: consistency.streakWeeks,
+    record: latestRecord(await listRecordEvents(db), today),
   };
 }
 
@@ -79,12 +88,23 @@ export default function TrainScreen() {
       {active ? <ActiveBanner workout={active} onContinue={() => go('/session')} /> : null}
 
       {data ? (
-        <MonthLine
+        <ProgressGlance
           today={data.today}
-          current={data.month.current}
-          previous={data.month.previous}
+          week={data.week}
+          streakWeeks={data.streakWeeks}
+          month={data.month}
           // Es una pestaña, no una pantalla apilada: `navigate` cambia de pestaña sin apilar nada.
           onPress={() => router.navigate('/progress')}
+        />
+      ) : null}
+
+      {data?.record ? (
+        <RecentRecordRow
+          record={data.record}
+          today={data.today}
+          onPress={() =>
+            go({ pathname: '/exercise/[id]', params: { id: String(data.record?.exerciseId) } })
+          }
         />
       ) : null}
 
@@ -158,51 +178,6 @@ function ActiveBanner({ workout, onContinue }: { workout: WorkoutDetail; onConti
   );
 }
 
-/** El mes en una línea: días entrenados y cómo va contra el mismo día del mes anterior. */
-function MonthLine({
-  today,
-  current,
-  previous,
-  onPress,
-}: {
-  today: string;
-  current: number;
-  previous: number;
-  onPress: () => void;
-}) {
-  const { colors } = useTheme();
-  const before = monthName(addMonths(today, -1));
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel="Month progress, open Progress"
-      onPress={onPress}
-      style={({ pressed }) => [
-        styles.month,
-        { borderColor: colors.border },
-        pressed && styles.pressed,
-      ]}>
-      <View style={styles.monthText}>
-        <Txt variant="caption" color="textSecondary">
-          {monthName(today)}
-        </Txt>
-        <View style={styles.monthValue}>
-          <Txt variant="display" tabular>
-            {current}
-          </Txt>
-          <Txt color="textSecondary">{current === 1 ? 'day trained' : 'days trained'}</Txt>
-        </View>
-        <Txt variant="caption" color="textMuted" tabular>
-          {previous === 0
-            ? `Nothing logged in ${before}`
-            : `${before} by this day: ${previous}`}
-        </Txt>
-      </View>
-      <OpenArrow />
-    </Pressable>
-  );
-}
-
 function RoutineRow({
   routine,
   today,
@@ -254,17 +229,6 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
   },
   bannerText: { flex: 1, gap: 2 },
-  month: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    minHeight: touchTarget,
-    paddingVertical: spacing.md,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
-  monthText: { flex: 1 },
-  monthValue: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.sm },
   routine: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -6,7 +6,8 @@ import { spacing, touchTarget, useTheme } from '@/constants/theme';
 import { useQuery } from '@/db/hooks';
 import { comparisonRanges, getMonthComparison, type ComparisonLine } from '@/db/stats';
 import { addMonths, formatMonthYear, monthKey, monthName, todayIso } from '@/domain/dates';
-import { formatNumber } from '@/domain/format';
+
+import { columnTitles, differenceText, tableLabel, tableNumber } from './month-table';
 
 export interface MonthCardProps {
   /** Cualquier fecha dentro del mes a mostrar ('YYYY-MM-DD'). Por defecto, hoy. */
@@ -16,42 +17,51 @@ export interface MonthCardProps {
 }
 
 const PLACEHOLDER_ROWS = 5;
-/** Ancho fijo de las columnas de valores: así el mes actual y el anterior quedan alineados. */
-const CURRENT_WIDTH = 96;
-const PREVIOUS_WIDTH = 72;
-
-function dayOf(iso: string): number {
-  return Number(iso.slice(8, 10));
-}
-
-/** "Dec": el nombre corto del mes para el encabezado de cada columna. */
-function shortMonth(iso: string): string {
-  return monthName(iso).slice(0, 3);
-}
+/**
+ * Columnas de números con ancho fijo, para que los dígitos de una fila queden bajo los de la otra
+ * y el ojo compare en vertical.
+ */
+const CURRENT_WIDTH = 64;
+const PREVIOUS_WIDTH = 64;
+const DIFFERENCE_WIDTH = 76;
 
 /**
- * Una línea de la tabla. `compare` en false deja solo el valor del mes: no hay mes anterior con
- * qué compararlo. Sin porcentajes ni colores: dos números lado a lado y que el ojo compare.
+ * Una línea de la tabla: la etiqueta con su unidad, este mes, el anterior y la diferencia. Sin
+ * `compare` (el mes anterior va en cero) queda solo el valor de este mes.
  */
-function Row({ line, compare, last }: { line: ComparisonLine; compare: boolean; last: boolean }) {
+function Row({
+  line,
+  compare,
+  titles,
+}: {
+  line: ComparisonLine;
+  compare: boolean;
+  titles: { current: string; previous: string };
+}) {
   const { colors } = useTheme();
-  const unit = line.unit === 'días' ? '' : ` ${line.unit}`;
+  const current = tableNumber(line.current, line.unit);
+  const previous = tableNumber(line.previous, line.unit);
+  const difference = differenceText(line);
   return (
     <View
-      style={[
-        styles.row,
-        !last && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
-      ]}>
+      accessible
+      accessibilityLabel={`${tableLabel(line)}: ${current} in ${titles.current}${compare ? `, ${previous} in ${titles.previous}, ${difference === '=' ? 'same' : difference.replace('▲', 'up').replace('▼', 'down')}` : ''}`}
+      style={[styles.row, { borderTopColor: colors.border }]}>
       <Txt variant="body" color="textSecondary" style={styles.label}>
-        {line.label}
+        {tableLabel(line)}
       </Txt>
-      <Txt variant="bodyStrong" tabular style={[styles.current, { width: CURRENT_WIDTH }]}>
-        {`${formatNumber(line.current)}${unit}`}
+      <Txt variant="bodyStrong" tabular style={[styles.number, { width: CURRENT_WIDTH }]}>
+        {current}
       </Txt>
       {compare ? (
-        <Txt variant="body" color="textMuted" tabular style={[styles.previous, { width: PREVIOUS_WIDTH }]}>
-          {formatNumber(line.previous)}
-        </Txt>
+        <>
+          <Txt variant="body" color="textMuted" tabular style={[styles.number, { width: PREVIOUS_WIDTH }]}>
+            {previous}
+          </Txt>
+          <Txt variant="label" color="textMuted" tabular style={[styles.number, { width: DIFFERENCE_WIDTH }]}>
+            {difference}
+          </Txt>
+        </>
       ) : null}
     </View>
   );
@@ -59,22 +69,17 @@ function Row({ line, compare, last }: { line: ComparisonLine; compare: boolean; 
 
 /** Comparación del mes contra el anterior en una tabla, cada línea en su propia unidad. */
 export function MonthCard({ month, onChangeMonth }: MonthCardProps) {
-  const { colors } = useTheme();
   const today = todayIso();
   const shown = month ?? today;
   const { data: comparison } = useQuery((db) => getMonthComparison(db, shown, today), [shown]);
   const ranges = comparisonRanges(shown, today);
+  // Los títulos de las columnas dicen qué se compara ("Dec 1–5" y "Nov 1–5", o "Nov" y "Oct"):
+  // así no hace falta una frase que lo explique.
+  const titles = columnTitles(ranges);
 
   // Un mes sin nada no se compara (serían puros ceros), y contra un mes anterior sin nada tampoco.
   const nothingThisMonth = comparison?.lines.every((l) => l.current === 0) ?? false;
   const nothingBefore = comparison?.lines.every((l) => l.previous === 0) ?? false;
-  const caption = nothingThisMonth
-    ? null
-    : nothingBefore
-      ? `Nothing logged in ${monthName(ranges.previous.from)} to compare with`
-      : ranges.partial
-        ? `Both months up to day ${dayOf(ranges.current.to)}`
-        : `Compared with all of ${monthName(ranges.previous.from)}`;
 
   return (
     <View>
@@ -98,46 +103,39 @@ export function MonthCard({ month, onChangeMonth }: MonthCardProps) {
           </View>
         ) : null}
       </View>
-      {caption ? (
-        <Txt variant="caption" color="textMuted">
-          {caption}
-        </Txt>
-      ) : null}
 
       {comparison === undefined ? (
         // Misma altura que la tabla cargada para que la pantalla no salte.
         <View style={styles.placeholder} />
       ) : nothingThisMonth ? (
         // Una línea: a comienzos de mes un bloque alto y vacío ocupaba media pantalla.
-        <Txt color="textSecondary" style={styles.empty}>
+        <Txt color="textSecondary" style={styles.note}>
           {`No workouts in ${monthName(shown)}`}
         </Txt>
       ) : (
         <View style={styles.table}>
-          <View
-            style={[
-              styles.row,
-              styles.headRow,
-              { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
-            ]}>
+          <View style={[styles.row, styles.headRow]}>
             <View style={styles.label} />
-            <Txt variant="caption" color="textMuted" style={[styles.current, { width: CURRENT_WIDTH }]}>
-              {shortMonth(ranges.current.from)}
+            <Txt variant="caption" color="textMuted" style={[styles.number, { width: CURRENT_WIDTH }]}>
+              {titles.current}
             </Txt>
             {nothingBefore ? null : (
-              <Txt variant="caption" color="textMuted" style={[styles.previous, { width: PREVIOUS_WIDTH }]}>
-                {shortMonth(ranges.previous.from)}
-              </Txt>
+              <>
+                <Txt variant="caption" color="textMuted" style={[styles.number, { width: PREVIOUS_WIDTH }]}>
+                  {titles.previous}
+                </Txt>
+                <View style={{ width: DIFFERENCE_WIDTH }} />
+              </>
             )}
           </View>
-          {comparison.lines.map((line, i) => (
-            <Row
-              key={line.key}
-              line={line}
-              compare={!nothingBefore}
-              last={i === comparison.lines.length - 1}
-            />
+          {comparison.lines.map((line) => (
+            <Row key={line.key} line={line} compare={!nothingBefore} titles={titles} />
           ))}
+          {nothingBefore ? (
+            <Txt variant="caption" color="textMuted" style={styles.note}>
+              {`Nothing logged in ${monthName(ranges.previous.from)} to compare with`}
+            </Txt>
+          ) : null}
         </View>
       )}
     </View>
@@ -148,17 +146,17 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   title: { flexShrink: 1 },
   arrows: { flexDirection: 'row' },
-  table: { marginTop: spacing.sm },
+  table: { marginTop: spacing.xs },
   row: {
     minHeight: touchTarget,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.md,
+    gap: spacing.sm,
+    borderTopWidth: StyleSheet.hairlineWidth,
   },
-  headRow: { minHeight: 32 },
+  headRow: { minHeight: 28, borderTopWidth: 0 },
   label: { flex: 1 },
-  current: { textAlign: 'right' },
-  previous: { textAlign: 'right' },
+  number: { textAlign: 'right' },
   placeholder: { minHeight: touchTarget * PLACEHOLDER_ROWS, justifyContent: 'center' },
-  empty: { marginTop: spacing.xs },
+  note: { marginTop: spacing.xs },
 });

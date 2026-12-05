@@ -13,8 +13,9 @@ export const RECENT_RECORD_DAYS = 30;
 
 /**
  * El número principal de la última sesión de un ejercicio, según cómo se registra: con peso, el
- * peso más alto; con el peso del cuerpo, la mejor serie en reps sin ayuda; por tiempo, el mejor
- * tiempo; cardio, la distancia (o la duración si no hay distancia). null si no hay con qué.
+ * peso más alto (o las reps, si no se anotó peso); con el peso del cuerpo, la mejor serie en reps
+ * sin ayuda; por tiempo, el mejor tiempo; cardio, la distancia (o la duración si no hay distancia).
+ * null si no hay con qué.
  */
 export function lastSessionValue(
   exercise: Pick<Exercise, 'kind' | 'usesWeight'>,
@@ -28,9 +29,8 @@ export function lastSessionValue(
     if (last.distanceKm > 0) return formatDistance(last.distanceKm);
     return last.totalDurationS > 0 ? formatDuration(last.totalDurationS) : null;
   }
-  if (exercise.usesWeight) {
-    return last.topWeightKg !== null ? formatWeight(last.topWeightKg) : null;
-  }
+  // Con peso, el peso; si esa sesión no lo anotó (sentadillas sin carga, por ejemplo), las reps.
+  if (exercise.usesWeight && last.topWeightKg !== null) return formatWeight(last.topWeightKg);
   if (last.bestReps === null || last.bestReps <= 0) return null;
   return `${formatNumber(last.bestReps)} ${last.bestReps === 1 ? 'rep' : 'reps'}`;
 }

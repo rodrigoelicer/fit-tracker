@@ -21,6 +21,12 @@ describe('lastSessionValue', () => {
     expect(lastSessionValue(exercise, last({ topWeightKg: 12.5 }))).toBe('12.5 kg');
   });
 
+  it('con peso pero sin peso anotado en la última sesión: la mejor serie en reps', () => {
+    const exercise = { kind: 'strength', usesWeight: true } as const;
+    expect(lastSessionValue(exercise, last({ bestReps: 15 }))).toBe('15 reps');
+    expect(lastSessionValue(exercise, last())).toBeNull();
+  });
+
   it('con el peso del cuerpo: la mejor serie en reps, sin mirar el peso agregado', () => {
     const exercise = { kind: 'strength', usesWeight: false } as const;
     expect(lastSessionValue(exercise, last({ bestReps: 9, topWeightKg: 10 }))).toBe('9 reps');

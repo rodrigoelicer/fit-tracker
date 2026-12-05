@@ -1,16 +1,18 @@
 import { useRouter } from 'expo-router';
 import { useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Txt } from '@/components/ui/txt';
 import { type ThemeColors, spacing, touchTarget, useTheme } from '@/constants/theme';
-import { type DayCategory, type DayCell, type WeekColumn, getConsistency } from '@/db/consistency';
+import { type DayCategory, type WeekColumn, getConsistency } from '@/db/consistency';
 import { useQuery } from '@/db/hooks';
 import { formatDayLong, todayIso } from '@/domain/dates';
 
 import { rangeStart, type ChartRange } from './chart-range';
+import { type CellKind, cellOrigin, cellPaths, dayAt, findCell } from './heatmap-geometry';
 import { monthLabels, visibleYearLabels } from './heatmap-labels';
 import { RangePicker } from './range-picker';
 
@@ -54,10 +56,6 @@ function capitalize(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
-function describe(cell: DayCell): string {
-  return cell.category ? CATEGORY_LABEL[cell.category] : 'no workout';
-}
-
 function defaultSelection(columns: WeekColumn[], today: string): string | null {
   const days = columns.flatMap((column) => column.days);
   const todayCell = days.find((day) => day.date === today);
@@ -93,12 +91,11 @@ export function ConsistencyHeatmap() {
 
   const columns = data?.weeks;
   const selectedDate = picked ?? (columns ? defaultSelection(columns, today) : null);
-  const selected = useMemo(
-    () => columns?.flatMap((column) => column.days).find((day) => day.date === selectedDate),
+  const selectedCell = useMemo(
+    () => (columns && selectedDate ? findCell(columns, selectedDate) : null),
     [columns, selectedDate],
   );
-
-  if (data && !data.hasHistory) return null;
+  const selected = selectedCell?.day;
 
   const count = data?.weeks.length ?? 14;
   const available = width - LABEL_WIDTH - LABEL_GAP;
@@ -113,6 +110,22 @@ export function ConsistencyHeatmap() {
   const headerHeight = MONTH_ROW_HEIGHT * (years.length > 0 ? 2 : 1);
   const dot = Math.max(5, Math.round(cell * 0.36));
   const radiusCell = Math.max(2, Math.round(cell / 4));
+  const gridHeight = 7 * cell + 6 * GAP;
+
+  // Todo el mapa son unos pocos trazos (uno por color), así que cuesta lo mismo con años de historial.
+  const paths = useMemo(
+    () => (columns ? cellPaths(columns, cell, step, radiusCell) : new Map<CellKind, string>()),
+    [columns, cell, step, radiusCell],
+  );
+  const notes = useMemo(
+    () =>
+      (columns ?? []).flatMap((column, c) =>
+        column.days.flatMap((day, r) =>
+          day.note && !day.beforeStart && !day.inFuture ? [cellOrigin(c, r, step)] : [],
+        ),
+      ),
+    [columns, step],
+  );
 
   const subtitle = data
     ? [
@@ -123,61 +136,14 @@ export function ConsistencyHeatmap() {
         .join(' · ')
     : ' ';
 
-  function renderCell(day: DayCell) {
-    const base = {
-      width: cell,
-      height: cell,
-      borderRadius: radiusCell,
-    };
-    if (day.beforeStart) {
-      // Días de la primera semana anteriores al periodo: el hueco muestra dónde empieza.
-      return <View key={day.date} importantForAccessibility="no-hide-descendants" style={base} />;
-    }
-    if (day.inFuture) {
-      return (
-        <View
-          key={day.date}
-          importantForAccessibility="no-hide-descendants"
-          style={[base, styles.future, { borderColor: colors.border }]}
-        />
-      );
-    }
-    const isSelected = day.date === selectedDate;
-    const fill = day.category ? categoryColor(colors, day.category) : colors.surfaceAlt;
-    const label = `${formatDayLong(day.date)}, ${describe(day)}${day.note ? `. Note: ${day.note}` : ''}`;
-    return (
-      <Pressable
-        key={day.date}
-        accessibilityRole="button"
-        accessibilityLabel={label}
-        accessibilityState={{ selected: isSelected }}
-        hitSlop={2}
-        onPress={() => setPicked(day.date)}
-        style={[
-          base,
-          { backgroundColor: fill },
-          isSelected && { borderWidth: 2, borderColor: colors.text },
-        ]}>
-        {day.note ? (
-          <View
-            style={[
-              styles.dot,
-              {
-                width: dot,
-                height: dot,
-                borderRadius: dot,
-                backgroundColor: colors.negative,
-                borderColor: colors.surface,
-              },
-            ]}
-          />
-        ) : null}
-      </Pressable>
-    );
-  }
+  const fillOf = (kind: CellKind): string =>
+    kind === 'empty' || kind === 'future' ? colors.surfaceAlt : categoryColor(colors, kind);
 
   const legendCategories: DayCategory[] = ['fuerza', 'calistenia', 'cardio'];
   if (data && data.byCategory.otro > 0) legendCategories.push('otro');
+
+  // Sin ninguna sesión ni nota en todo el historial, no hay nada que mostrar.
+  if (data && !data.hasHistory) return null;
 
   return (
     <Card>
@@ -245,13 +211,56 @@ export function ConsistencyHeatmap() {
                     </Txt>
                   ))}
                 </View>
-                <View style={styles.grid}>
-                  {data.weeks.map((week) => (
-                    <View key={week.monday} style={styles.column}>
-                      {week.days.map(renderCell)}
-                    </View>
-                  ))}
-                </View>
+                <Pressable
+                  accessibilityLabel="Consistency map: tap a day to see it below"
+                  onPress={(event) => {
+                    const day = dayAt(
+                      data.weeks,
+                      event.nativeEvent.locationX,
+                      event.nativeEvent.locationY,
+                      step,
+                    );
+                    if (day) setPicked(day.date);
+                  }}>
+                  <Svg width={gridWidth} height={gridHeight}>
+                    {[...paths].map(([kind, d]) =>
+                      kind === 'future' ? (
+                        <Path
+                          key={kind}
+                          d={d}
+                          fill="none"
+                          stroke={colors.border}
+                          strokeWidth={StyleSheet.hairlineWidth}
+                        />
+                      ) : (
+                        <Path key={kind} d={d} fill={fillOf(kind)} />
+                      ),
+                    )}
+                    {selectedCell ? (
+                      <Rect
+                        x={cellOrigin(selectedCell.column, selectedCell.row, step).x + 1}
+                        y={cellOrigin(selectedCell.column, selectedCell.row, step).y + 1}
+                        width={cell - 2}
+                        height={cell - 2}
+                        rx={Math.max(1, radiusCell - 1)}
+                        fill="none"
+                        stroke={colors.text}
+                        strokeWidth={2}
+                      />
+                    ) : null}
+                    {notes.map(({ x, y }) => (
+                      <Circle
+                        key={`${x},${y}`}
+                        cx={x + cell - dot / 2 + 1}
+                        cy={y + dot / 2 - 1}
+                        r={dot / 2}
+                        fill={colors.negative}
+                        stroke={colors.surface}
+                        strokeWidth={1}
+                      />
+                    ))}
+                  </Svg>
+                </Pressable>
               </View>
             </ScrollView>
           </View>
@@ -312,12 +321,8 @@ const styles = StyleSheet.create({
   labelRow: { height: MONTH_ROW_HEIGHT },
   month: { position: 'absolute', top: 0, width: MONTH_LABEL_WIDTH },
   year: { position: 'absolute', top: 0, width: YEAR_LABEL_WIDTH, fontWeight: '600' },
-  grid: { flexDirection: 'row', gap: GAP },
   rowLabels: { gap: GAP },
   rowLabel: { justifyContent: 'center', overflow: 'visible' },
-  column: { gap: GAP },
-  future: { borderWidth: StyleSheet.hairlineWidth },
-  dot: { position: 'absolute', top: -1, right: -1, borderWidth: 1 },
   legend: { flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.lg, rowGap: spacing.xs, marginTop: spacing.sm },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   swatch: { width: 10, height: 10, borderRadius: 3 },

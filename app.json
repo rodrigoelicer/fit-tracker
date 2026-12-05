@@ -2,14 +2,14 @@
   "expo": {
     "name": "Fit Tracker",
     "slug": "fit-tracker",
-    "version": "1.4.0",
+    "version": "1.4.1",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "fittracker",
     "userInterfaceStyle": "automatic",
     "android": {
       "package": "com.fittracker.app",
-      "versionCode": 5,
+      "versionCode": 6,
       "adaptiveIcon": {
         "backgroundColor": "#3D4EE6",
         "foregroundImage": "./assets/images/android-icon-foreground.png",

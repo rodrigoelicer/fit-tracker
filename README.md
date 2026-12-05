@@ -39,6 +39,9 @@ memoria mientras corre, así que conviene tener cerrado el emulador.
 - **Solo arm64**: es la arquitectura de los teléfonos actuales y del emulador de este Mac.
 - `npm run apk -- --clean` regenera la carpeta `android/` desde cero. Úsalo después de cambiar
   permisos, plugins o el ícono en `app.json`.
+- **Íconos**: `python3 scripts/make-icons.py` dibuja el logo (el disco naranja) y genera todos los
+  PNG de `assets/images`: ícono, ícono adaptativo, monocromo, arranque, notificación y favicon. Para
+  cambiar el color o la forma se edita el script, se vuelve a correr y se compila con `--clean`.
 
 ### Pasarlo al teléfono
 

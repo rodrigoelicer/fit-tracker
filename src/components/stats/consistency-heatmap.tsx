@@ -3,11 +3,10 @@ import { useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
-import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
+import { OpenArrow } from '@/components/ui/icon';
 import { Txt } from '@/components/ui/txt';
-import { type ThemeColors, spacing, touchTarget, useTheme } from '@/constants/theme';
-import { type DayCategory, type WeekColumn, getConsistency } from '@/db/consistency';
+import { spacing, touchTarget, useTheme } from '@/constants/theme';
+import { type DayCategory, type DayCell, type WeekColumn, getConsistency } from '@/db/consistency';
 import { useQuery } from '@/db/hooks';
 import { formatDayLong, todayIso } from '@/domain/dates';
 
@@ -35,19 +34,6 @@ const CATEGORY_LABEL: Record<DayCategory, string> = {
   otro: 'Other',
 };
 
-function categoryColor(colors: ThemeColors, category: DayCategory): string {
-  switch (category) {
-    case 'fuerza':
-      return colors.catFuerza;
-    case 'calistenia':
-      return colors.catCalistenia;
-    case 'cardio':
-      return colors.catCardio;
-    case 'otro':
-      return colors.textSecondary;
-  }
-}
-
 function plural(n: number, one: string, many: string): string {
   return `${n} ${n === 1 ? one : many}`;
 }
@@ -56,16 +42,18 @@ function capitalize(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
+/** "Tuesday 1 December · Strength", o "… · No workout" si ese día no se entrenó. */
+function dayLine(day: DayCell): string {
+  const category = day.category ? CATEGORY_LABEL[day.category] : 'No workout';
+  return `${capitalize(formatDayLong(day.date))} · ${category}`;
+}
+
 function defaultSelection(columns: WeekColumn[], today: string): string | null {
   const days = columns.flatMap((column) => column.days);
   const todayCell = days.find((day) => day.date === today);
   if (todayCell?.category) return todayCell.date;
   for (let i = days.length - 1; i >= 0; i -= 1) if (days[i].category) return days[i].date;
   return null;
-}
-
-function Swatch({ color }: { color: string }) {
-  return <View style={[styles.swatch, { backgroundColor: color }]} />;
 }
 
 export function ConsistencyHeatmap() {
@@ -136,22 +124,23 @@ export function ConsistencyHeatmap() {
         .join(' · ')
     : ' ';
 
+  // Un solo color: todo día entrenado va en el acento sin importar el tipo de entrenamiento (el
+  // tipo se lee al tocar el día). Así el mapa no necesita leyenda.
   const fillOf = (kind: CellKind): string =>
-    kind === 'empty' || kind === 'future' ? colors.surfaceAlt : categoryColor(colors, kind);
-
-  const legendCategories: DayCategory[] = ['fuerza', 'calistenia', 'cardio'];
-  if (data && data.byCategory.otro > 0) legendCategories.push('otro');
+    kind === 'empty' || kind === 'future' ? colors.surfaceAlt : colors.accent;
 
   // Sin ninguna sesión ni nota en todo el historial, no hay nada que mostrar.
   if (data && !data.hasHistory) return null;
 
   return (
-    <Card>
-      <Txt variant="heading">Consistency</Txt>
-      <Txt variant="caption" color="textSecondary">
+    <View>
+      <View style={styles.header}>
+        <Txt variant="heading">Consistency</Txt>
+        <RangePicker value={range} onChange={changeRange} />
+      </View>
+      <Txt variant="caption" color="textMuted">
         {subtitle}
       </Txt>
-      <RangePicker value={range} onChange={changeRange} />
 
       <View
         style={styles.gridArea}
@@ -254,8 +243,10 @@ export function ConsistencyHeatmap() {
                         cx={x + cell - dot / 2 + 1}
                         cy={y + dot / 2 - 1}
                         r={dot / 2}
-                        fill={colors.negative}
-                        stroke={colors.surface}
+                        // Marca de "ese día tiene una nota": antes en rojo/naranja, ahora neutra
+                        // (el color queda reservado para los datos).
+                        fill={colors.text}
+                        stroke={colors.background}
                         strokeWidth={1}
                       />
                     ))}
@@ -265,52 +256,39 @@ export function ConsistencyHeatmap() {
             </ScrollView>
           </View>
         ) : (
-          // Mismo alto que la tarjeta cargada para que la pantalla no salte.
+          // Mismo alto que el mapa cargado para que la pantalla no salte.
           <View style={styles.placeholder} />
         )}
       </View>
 
-      {data ? (
-        <>
-          <View style={styles.legend}>
-            {legendCategories.map((category) => (
-              <View key={category} style={styles.legendItem}>
-                <Swatch color={categoryColor(colors, category)} />
-                <Txt variant="caption" color="textSecondary" tabular>
-                  {`${CATEGORY_LABEL[category]} ${data.byCategory[category]}`}
-                </Txt>
-              </View>
-            ))}
-          </View>
-
-          {selected ? (
-            <View style={[styles.detail, { borderTopColor: colors.border }]}>
-              <Txt variant="bodyStrong">{capitalize(formatDayLong(selected.date))}</Txt>
-              <Txt color="textSecondary">
-                {selected.category
-                  ? `${CATEGORY_LABEL[selected.category]}${selected.summary ? ` · ${selected.summary}` : ''}`
-                  : 'No workout'}
+      {selected ? (
+        <View style={styles.detail}>
+          {selected.workoutId !== null ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`${capitalize(formatDayLong(selected.date))}, view workout`}
+              onPress={() =>
+                router.push({ pathname: '/workout/[id]', params: { id: String(selected.workoutId) } })
+              }
+              style={({ pressed }) => [styles.detailRow, pressed && styles.pressed]}>
+              <Txt variant="bodyStrong" style={styles.detailText}>
+                {dayLine(selected)}
               </Txt>
-              {selected.note ? <Txt color="textSecondary">{`Note: ${selected.note}`}</Txt> : null}
-              {selected.workoutId !== null ? (
-                <Button
-                  title="View workout"
-                  variant="ghost"
-                  opens
-                  style={styles.open}
-                  onPress={() =>
-                    router.push({
-                      pathname: '/workout/[id]',
-                      params: { id: String(selected.workoutId) },
-                    })
-                  }
-                />
-              ) : null}
+              <OpenArrow />
+            </Pressable>
+          ) : (
+            <View style={styles.detailRow}>
+              <Txt variant="body" color="textSecondary" style={styles.detailText}>
+                {dayLine(selected)}
+              </Txt>
             </View>
+          )}
+          {selected.note ? (
+            <Txt variant="caption" color="textMuted">{`Note: ${selected.note}`}</Txt>
           ) : null}
-        </>
+        </View>
       ) : null}
-    </Card>
+    </View>
   );
 }
 
@@ -323,9 +301,14 @@ const styles = StyleSheet.create({
   year: { position: 'absolute', top: 0, width: YEAR_LABEL_WIDTH, fontWeight: '600' },
   rowLabels: { gap: GAP },
   rowLabel: { justifyContent: 'center', overflow: 'visible' },
-  legend: { flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.lg, rowGap: spacing.xs, marginTop: spacing.sm },
-  legendItem: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
-  swatch: { width: 10, height: 10, borderRadius: 3 },
-  detail: { marginTop: spacing.sm, paddingTop: spacing.sm, borderTopWidth: StyleSheet.hairlineWidth },
-  open: { alignSelf: 'flex-start', marginLeft: -spacing.lg },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md },
+  detail: { marginTop: spacing.sm },
+  detailRow: {
+    minHeight: touchTarget,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+  },
+  detailText: { flex: 1 },
+  pressed: { opacity: 0.7 },
 });

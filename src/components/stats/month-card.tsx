@@ -1,63 +1,65 @@
 import { StyleSheet, View } from 'react-native';
 
-import { Card } from '@/components/ui/card';
 import { IconButton } from '@/components/ui/button';
 import { Txt } from '@/components/ui/txt';
-import { spacing, touchTarget, type ColorName } from '@/constants/theme';
+import { spacing, touchTarget, useTheme } from '@/constants/theme';
 import { useQuery } from '@/db/hooks';
 import { comparisonRanges, getMonthComparison, type ComparisonLine } from '@/db/stats';
 import { addMonths, formatMonthYear, monthKey, monthName, todayIso } from '@/domain/dates';
-import { formatChange, formatNumber } from '@/domain/format';
+import { formatNumber } from '@/domain/format';
 
 export interface MonthCardProps {
   /** Cualquier fecha dentro del mes a mostrar ('YYYY-MM-DD'). Por defecto, hoy. */
   month?: string;
-  /** Si se pasa, la tarjeta muestra flechas ‹ › y llama a esto con una fecha del nuevo mes. */
+  /** Si se pasa, el encabezado muestra flechas ‹ › y llama a esto con una fecha del nuevo mes. */
   onChangeMonth?: (month: string) => void;
 }
 
 const PLACEHOLDER_ROWS = 5;
-
-const CHANGE_COLOR = {
-  up: 'positive',
-  new: 'positive',
-  down: 'negative',
-  same: 'textMuted',
-} as const satisfies Record<string, ColorName>;
+/** Ancho fijo de las columnas de valores: así el mes actual y el anterior quedan alineados. */
+const CURRENT_WIDTH = 96;
+const PREVIOUS_WIDTH = 72;
 
 function dayOf(iso: string): number {
   return Number(iso.slice(8, 10));
 }
 
-/** `compare` en false deja solo el valor del mes: no hay mes anterior con qué compararlo. */
-function Row({ line, compare }: { line: ComparisonLine; compare: boolean }) {
-  const change = formatChange(line.current, line.previous, line.unit);
+/** "Dec": el nombre corto del mes para el encabezado de cada columna. */
+function shortMonth(iso: string): string {
+  return monthName(iso).slice(0, 3);
+}
+
+/**
+ * Una línea de la tabla. `compare` en false deja solo el valor del mes: no hay mes anterior con
+ * qué compararlo. Sin porcentajes ni colores: dos números lado a lado y que el ojo compare.
+ */
+function Row({ line, compare, last }: { line: ComparisonLine; compare: boolean; last: boolean }) {
+  const { colors } = useTheme();
   const unit = line.unit === 'días' ? '' : ` ${line.unit}`;
   return (
-    <View style={styles.row}>
+    <View
+      style={[
+        styles.row,
+        !last && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
+      ]}>
       <Txt variant="body" color="textSecondary" style={styles.label}>
         {line.label}
       </Txt>
-      <View style={styles.values}>
-        <Txt variant="bodyStrong" tabular>
-          {formatNumber(line.current)}
-          {unit}
+      <Txt variant="bodyStrong" tabular style={[styles.current, { width: CURRENT_WIDTH }]}>
+        {`${formatNumber(line.current)}${unit}`}
+      </Txt>
+      {compare ? (
+        <Txt variant="body" color="textMuted" tabular style={[styles.previous, { width: PREVIOUS_WIDTH }]}>
+          {formatNumber(line.previous)}
         </Txt>
-        {compare ? (
-          <Txt variant="caption" color="textMuted" tabular>
-            {`prev ${formatNumber(line.previous)} · `}
-            <Txt variant="caption" color={CHANGE_COLOR[change.direction]} tabular>
-              {change.text}
-            </Txt>
-          </Txt>
-        ) : null}
-      </View>
+      ) : null}
     </View>
   );
 }
 
-/** Comparación del mes contra el anterior, cada línea en su propia unidad. */
+/** Comparación del mes contra el anterior en una tabla, cada línea en su propia unidad. */
 export function MonthCard({ month, onChangeMonth }: MonthCardProps) {
+  const { colors } = useTheme();
   const today = todayIso();
   const shown = month ?? today;
   const { data: comparison } = useQuery((db) => getMonthComparison(db, shown, today), [shown]);
@@ -66,25 +68,20 @@ export function MonthCard({ month, onChangeMonth }: MonthCardProps) {
   // Un mes sin nada no se compara (serían puros ceros), y contra un mes anterior sin nada tampoco.
   const nothingThisMonth = comparison?.lines.every((l) => l.current === 0) ?? false;
   const nothingBefore = comparison?.lines.every((l) => l.previous === 0) ?? false;
-  const subtitle = nothingThisMonth
+  const caption = nothingThisMonth
     ? null
     : nothingBefore
       ? `Nothing logged in ${monthName(ranges.previous.from)} to compare with`
       : ranges.partial
-        ? `Up to day ${dayOf(ranges.current.to)}, vs ${monthName(ranges.previous.to)} up to day ${dayOf(ranges.previous.to)}`
+        ? `Both months up to day ${dayOf(ranges.current.to)}`
         : `Compared with all of ${monthName(ranges.previous.from)}`;
 
   return (
-    <Card>
+    <View>
       <View style={styles.header}>
-        <View style={styles.title}>
-          <Txt variant="heading">{formatMonthYear(shown)}</Txt>
-          {subtitle ? (
-            <Txt variant="caption" color="textSecondary">
-              {subtitle}
-            </Txt>
-          ) : null}
-        </View>
+        <Txt variant="heading" style={styles.title}>
+          {formatMonthYear(shown)}
+        </Txt>
         {onChangeMonth ? (
           <View style={styles.arrows}>
             <IconButton
@@ -101,17 +98,48 @@ export function MonthCard({ month, onChangeMonth }: MonthCardProps) {
           </View>
         ) : null}
       </View>
+      {caption ? (
+        <Txt variant="caption" color="textMuted">
+          {caption}
+        </Txt>
+      ) : null}
+
       {comparison === undefined ? (
-        // Misma altura que la tarjeta cargada para que la pantalla no salte.
+        // Misma altura que la tabla cargada para que la pantalla no salte.
         <View style={styles.placeholder} />
       ) : nothingThisMonth ? (
         <View style={styles.empty}>
-          <Txt color="textSecondary">No workouts this month</Txt>
+          <Txt color="textSecondary">{`No workouts in ${monthName(shown)}`}</Txt>
         </View>
       ) : (
-        comparison.lines.map((line) => <Row key={line.key} line={line} compare={!nothingBefore} />)
+        <View style={styles.table}>
+          <View
+            style={[
+              styles.row,
+              styles.headRow,
+              { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
+            ]}>
+            <View style={styles.label} />
+            <Txt variant="caption" color="textMuted" style={[styles.current, { width: CURRENT_WIDTH }]}>
+              {shortMonth(ranges.current.from)}
+            </Txt>
+            {nothingBefore ? null : (
+              <Txt variant="caption" color="textMuted" style={[styles.previous, { width: PREVIOUS_WIDTH }]}>
+                {shortMonth(ranges.previous.from)}
+              </Txt>
+            )}
+          </View>
+          {comparison.lines.map((line, i) => (
+            <Row
+              key={line.key}
+              line={line}
+              compare={!nothingBefore}
+              last={i === comparison.lines.length - 1}
+            />
+          ))}
+        </View>
       )}
-    </Card>
+    </View>
   );
 }
 
@@ -119,15 +147,17 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   title: { flexShrink: 1 },
   arrows: { flexDirection: 'row' },
+  table: { marginTop: spacing.sm },
   row: {
     minHeight: touchTarget,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
     gap: spacing.md,
   },
-  label: { flexShrink: 1 },
-  values: { alignItems: 'flex-end' },
+  headRow: { minHeight: 32 },
+  label: { flex: 1 },
+  current: { textAlign: 'right' },
+  previous: { textAlign: 'right' },
   placeholder: { minHeight: touchTarget * PLACEHOLDER_ROWS, justifyContent: 'center' },
   empty: { minHeight: touchTarget * 2, justifyContent: 'center' },
 });

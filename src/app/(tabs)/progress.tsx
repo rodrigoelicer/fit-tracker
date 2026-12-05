@@ -1,19 +1,20 @@
 import { useState } from 'react';
 
+import { ExercisesSection } from '@/components/exercises/exercises-section';
 import { ConsistencyHeatmap } from '@/components/stats/consistency-heatmap';
 import { MonthCard } from '@/components/stats/month-card';
-import { RecentRecords } from '@/components/stats/recent-records';
 import { Screen } from '@/components/ui/screen';
+import { spacing } from '@/constants/theme';
 import { todayIso } from '@/domain/dates';
 
 export default function ProgressScreen() {
   const [month, setMonth] = useState(todayIso());
 
   return (
-    <Screen title="Progress">
+    <Screen title="Progress" contentStyle={{ gap: spacing.xl }}>
       <MonthCard month={month} onChangeMonth={setMonth} />
       <ConsistencyHeatmap />
-      <RecentRecords />
+      <ExercisesSection />
     </Screen>
   );
 }

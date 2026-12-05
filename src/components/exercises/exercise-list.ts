@@ -1,6 +1,6 @@
 /**
- * Lógica de la pestaña de ejercicios y del formulario para crear uno: agrupar y filtrar la lista,
- * y revisar el nombre de un ejercicio nuevo. Sin React, para poder probarla.
+ * Lógica de la lista de ejercicios y del formulario para crear uno: filtrar la lista y revisar
+ * el nombre de un ejercicio nuevo. Sin React, para poder probarla.
  */
 import type { NewExercise } from '@/db/repo';
 import type { ExerciseSummary } from '@/db/stats';
@@ -50,63 +50,19 @@ export function exerciseType(exercise: Pick<Exercise, 'kind' | 'usesWeight'>) {
   return exercise.usesWeight ? NEW_EXERCISE_TYPES[0] : NEW_EXERCISE_TYPES[1];
 }
 
-/** "Strength", "Calisthenics" o "Cardio": el grupo en que aparece en la pestaña de ejercicios. */
+/** "Strength", "Calisthenics" o "Cardio": la categoría del ejercicio. */
 export function categoryTitle(category: ExerciseCategory): string {
   return GROUPS.find((group) => group.category === category)?.title ?? category;
 }
 
-export type ExerciseSort = 'count' | 'recent' | 'name';
-
-/** Los órdenes de la pestaña de ejercicios; el primero es el que se usa al abrirla. */
-export const EXERCISE_SORTS: { key: ExerciseSort; label: string }[] = [
-  { key: 'count', label: 'Most done' },
-  { key: 'recent', label: 'Recent' },
-  { key: 'name', label: 'A–Z' },
-];
-
-function byName(a: ExerciseSummary, b: ExerciseSummary): number {
-  return a.exercise.name.localeCompare(b.exercise.name, 'es', { sensitivity: 'base' });
-}
-
 /**
- * Ordena los ejercicios: por cantidad de sesiones (más hechos primero), por la última vez (más
- * recientes primero; los que nunca se hicieron, al final) o por nombre. A igual valor, por nombre.
+ * Deja solo los ejercicios que contienen lo buscado (sin distinguir mayúsculas ni tildes), en el
+ * mismo orden en que vienen.
  */
-export function sortExercises(summaries: readonly ExerciseSummary[], sort: ExerciseSort): ExerciseSummary[] {
-  const sorted = [...summaries];
-  if (sort === 'count') return sorted.sort((a, b) => b.sessions - a.sessions || byName(a, b));
-  if (sort === 'recent') {
-    return sorted.sort((a, b) => {
-      if (a.lastDate !== b.lastDate) {
-        if (a.lastDate === null) return 1;
-        if (b.lastDate === null) return -1;
-        return a.lastDate < b.lastDate ? 1 : -1;
-      }
-      return byName(a, b);
-    });
-  }
-  return sorted.sort(byName);
-}
-
-export interface ExerciseGroup {
-  category: ExerciseCategory;
-  title: string;
-  items: ExerciseSummary[];
-}
-
-/**
- * Los ejercicios por categoría, en el orden en que vienen, dejando solo los que contienen lo
- * buscado (sin distinguir mayúsculas ni tildes). Las categorías que quedan vacías no se devuelven.
- */
-export function groupExercises(summaries: ExerciseSummary[], query = ''): ExerciseGroup[] {
+export function filterExercises(summaries: ExerciseSummary[], query = ''): ExerciseSummary[] {
   const wanted = normalizeName(query);
-  const matching = wanted
-    ? summaries.filter((summary) => normalizeName(summary.exercise.name).includes(wanted))
-    : summaries;
-  return GROUPS.map((group) => ({
-    ...group,
-    items: matching.filter((summary) => summary.exercise.category === group.category),
-  })).filter((group) => group.items.length > 0);
+  if (!wanted) return summaries;
+  return summaries.filter((summary) => normalizeName(summary.exercise.name).includes(wanted));
 }
 
 /**

@@ -108,8 +108,9 @@ npm run web         # versión web, solo para revisar pantallas en el navegador
 
 ## Cómo está organizado
 
-- `src/app/`: pantallas (Expo Router). `(tabs)/` son las cuatro pestañas: Train, History,
-  Exercises y Progress, en ese orden. Todo el texto de la app está en inglés.
+- `src/app/`: pantallas (Expo Router). `(tabs)/` son las tres pestañas: Train, History y
+  Progress, en ese orden (la lista de ejercicios vive dentro de Progress). Todo el texto de la
+  app está en inglés.
 - `src/db/`: esquema, acceso a datos, sesión en curso, estadísticas y respaldo. Depende solo de la
   interfaz `Db` (`database.ts`), por eso se prueba en Node con `node:sqlite`.
 - `src/domain/`: lógica sin pantallas: catálogo de ejercicios, archivo de importación, lector de

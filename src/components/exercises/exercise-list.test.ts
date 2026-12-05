@@ -7,9 +7,8 @@ import {
   categoryTitle,
   cleanExerciseName,
   exerciseType,
+  filterExercises,
   findSameName,
-  groupExercises,
-  sortExercises,
   summaryCaption,
 } from './exercise-list';
 
@@ -32,31 +31,26 @@ function summary(name: string, category: ExerciseCategory, sessions = 0): Exerci
 
 const names = (items: ExerciseSummary[]) => items.map((item) => item.exercise.name);
 
-describe('groupExercises', () => {
+describe('filterExercises', () => {
   const all = [
     summary('Dumbbell curl', 'fuerza', 12),
     summary('Plank', 'calistenia'),
     summary('Pull ups', 'calistenia', 30),
     summary('Running', 'cardio', 4),
-    summary('Squats', 'fuerza', 1),
   ];
 
-  it('separa por categoría y respeta el orden recibido, con o sin historial', () => {
-    const groups = groupExercises(all);
-    expect(groups.map((group) => group.title)).toEqual(['Strength', 'Calisthenics', 'Cardio']);
-    expect(names(groups[0].items)).toEqual(['Dumbbell curl', 'Squats']);
-    expect(names(groups[1].items)).toEqual(['Plank', 'Pull ups']);
-    expect(names(groups[2].items)).toEqual(['Running']);
+  it('sin búsqueda deja la lista igual, con su orden', () => {
+    expect(names(filterExercises(all))).toEqual(['Dumbbell curl', 'Plank', 'Pull ups', 'Running']);
+    expect(names(filterExercises(all, '   '))).toEqual(['Dumbbell curl', 'Plank', 'Pull ups', 'Running']);
   });
 
-  it('filtra por lo buscado sin distinguir mayúsculas ni tildes, y omite los grupos vacíos', () => {
-    const groups = groupExercises(all, '  PÚLL ');
-    expect(groups.map((group) => group.title)).toEqual(['Calisthenics']);
-    expect(names(groups[0].items)).toEqual(['Pull ups']);
+  it('filtra sin distinguir mayúsculas ni tildes', () => {
+    expect(names(filterExercises(all, '  PÚLL '))).toEqual(['Pull ups']);
+    expect(names(filterExercises(all, 'l'))).toEqual(['Dumbbell curl', 'Plank', 'Pull ups']);
   });
 
-  it('no devuelve grupos cuando nada coincide', () => {
-    expect(groupExercises(all, 'bench')).toEqual([]);
+  it('no devuelve nada cuando nada coincide', () => {
+    expect(filterExercises(all, 'bench')).toEqual([]);
   });
 });
 
@@ -113,40 +107,3 @@ describe('exerciseType y categoryTitle', () => {
     ]);
   });
 });
-
-describe('sortExercises', () => {
-  const at = (name: string, sessions: number, lastDate: string | null): ExerciseSummary => ({
-    ...summary(name, 'fuerza', sessions),
-    lastDate,
-  });
-  const list = [
-    at('Squats', 10, '2022-02-22'),
-    at('Bench press', 17, '2022-03-04'),
-    at('Abs', 0, null),
-    at('Curl', 10, '2026-11-30'),
-  ];
-
-  it('por cantidad: más sesiones primero y, a igual cantidad, por nombre', () => {
-    expect(names(sortExercises(list, 'count'))).toEqual(['Bench press', 'Curl', 'Squats', 'Abs']);
-  });
-
-  it('por la última vez: lo más reciente primero y lo que nunca se hizo al final', () => {
-    expect(names(sortExercises(list, 'recent'))).toEqual(['Curl', 'Bench press', 'Squats', 'Abs']);
-  });
-
-  it('por nombre, sin distinguir mayúsculas', () => {
-    expect(names(sortExercises([...list, at('bulgarian split squats', 1, null)], 'name'))).toEqual([
-      'Abs',
-      'Bench press',
-      'bulgarian split squats',
-      'Curl',
-      'Squats',
-    ]);
-  });
-
-  it('no cambia la lista recibida', () => {
-    sortExercises(list, 'name');
-    expect(names(list)).toEqual(['Squats', 'Bench press', 'Abs', 'Curl']);
-  });
-});
-

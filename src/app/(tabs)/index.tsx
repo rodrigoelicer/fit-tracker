@@ -94,7 +94,8 @@ export default function TrainScreen() {
           streakWeeks={data.streakWeeks}
           month={data.month}
           // Es una pestaña, no una pantalla apilada: `navigate` cambia de pestaña sin apilar nada.
-          onPress={() => router.navigate('/progress')}
+          onOpenProgress={() => router.navigate('/progress')}
+          onOpenWorkout={(id) => go({ pathname: '/workout/[id]', params: { id: String(id) } })}
         />
       ) : null}
 

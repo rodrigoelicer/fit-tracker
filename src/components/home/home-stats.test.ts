@@ -4,10 +4,12 @@ import type { RecordEvent } from '@/db/records';
 
 import { latestRecord, monthPace, streakText, weekDays } from './home-stats';
 
+let nextWorkout = 100;
 const day = (date: string, trained: boolean, inFuture = false) => ({
   date,
   category: trained ? ('fuerza' as const) : null,
   inFuture,
+  workoutId: trained ? nextWorkout++ : null,
 });
 
 describe('weekDays', () => {
@@ -32,6 +34,13 @@ describe('weekDays', () => {
       'S:future',
       'S:future',
     ]);
+  });
+
+  it('solo los días entrenados llevan la sesión que se abre al tocarlos', () => {
+    const days = weekDays(week, '2026-12-03');
+    expect(days[0].workoutId).toBe(week[0].workoutId);
+    expect(days[1].workoutId).toBe(week[1].workoutId);
+    expect(days.slice(2).map((d) => d.workoutId)).toEqual([null, null, null, null, null]);
   });
 
   it('si hoy ya se entrenó, se pinta lleno pero sigue marcado como hoy', () => {

@@ -20,18 +20,26 @@ export interface WeekDay {
   letter: string;
   state: WeekDayState;
   isToday: boolean;
+  /** La sesión de ese día, que se abre al tocarlo; null si no se entrenó. */
+  workoutId: number | null;
 }
 
 /** Los siete días de la semana en curso. Si hoy ya se entrenó, se pinta lleno como los demás. */
 export function weekDays(
-  days: readonly Pick<DayCell, 'date' | 'category' | 'inFuture'>[],
+  days: readonly Pick<DayCell, 'date' | 'category' | 'inFuture' | 'workoutId'>[],
   today: string,
 ): WeekDay[] {
   return days.map((day, index) => {
     const isToday = day.date === today;
     const state: WeekDayState =
       day.category !== null ? 'trained' : isToday ? 'today' : day.inFuture ? 'future' : 'missed';
-    return { date: day.date, letter: WEEKDAY_LETTERS[index], state, isToday };
+    return {
+      date: day.date,
+      letter: WEEKDAY_LETTERS[index],
+      state,
+      isToday,
+      workoutId: state === 'trained' ? day.workoutId : null,
+    };
   });
 }
 

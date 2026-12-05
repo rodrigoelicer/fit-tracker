@@ -5,7 +5,7 @@ import { OpenArrow } from '@/components/ui/icon';
 import { Txt } from '@/components/ui/txt';
 import { spacing, touchTarget, useTheme, type ThemeColors } from '@/constants/theme';
 import { formatRecordValue, type RecordEvent } from '@/db/records';
-import { addMonths, formatAgo, monthName } from '@/domain/dates';
+import { addMonths, formatAgo, formatDayLong, monthName } from '@/domain/dates';
 
 import { monthPace, streakText, type WeekDay, type WeekDayState } from './home-stats';
 
@@ -17,8 +17,10 @@ export interface ProgressGlanceProps {
   streakWeeks: number;
   /** Días entrenados este mes y el anterior hasta el mismo día. */
   month: { current: number; previous: number };
-  /** Abre Progress. */
-  onPress: () => void;
+  /** Abre Progress: solo desde la racha. */
+  onOpenProgress: () => void;
+  /** Abre la sesión de un día entrenado. */
+  onOpenWorkout: (workoutId: number) => void;
 }
 
 function dotStyle(state: WeekDayState, colors: ThemeColors) {
@@ -36,53 +38,87 @@ function dotStyle(state: WeekDayState, colors: ThemeColors) {
 
 /**
  * El progreso de un vistazo en el inicio: la semana en curso (lo que más motiva: "¿cumplí esta
- * semana?") con la racha, y debajo el mes como barra contra el mes anterior a la misma fecha. Todo
- * el bloque abre Progress.
+ * semana?") con la racha, y debajo el mes como barra contra el mes anterior a la misma fecha. Un día
+ * entrenado abre su sesión; la racha abre Progress; el resto no hace nada.
  */
-export function ProgressGlance({ today, week, streakWeeks, month, onPress }: ProgressGlanceProps) {
+export function ProgressGlance({
+  today,
+  week,
+  streakWeeks,
+  month,
+  onOpenProgress,
+  onOpenWorkout,
+}: ProgressGlanceProps) {
   const { colors } = useTheme();
   const streak = streakText(streakWeeks);
-  const trained = week.filter((day) => day.state === 'trained').length;
   const pace = monthPace(month.current, month.previous);
   const before = monthName(addMonths(today, -1));
   const days = `${month.current} ${month.current === 1 ? 'day' : 'days'}`;
 
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`This week, ${trained} ${trained === 1 ? 'day' : 'days'} trained${streak ? `, ${streak}` : ''}. ${monthName(today)}, ${days}; ${before} by this day, ${month.previous}. Open Progress`}
-      onPress={onPress}
-      style={({ pressed }) => [styles.block, { borderColor: colors.border }, pressed && styles.pressed]}>
+    <View style={[styles.block, { borderColor: colors.border }]}>
       <View style={styles.header}>
         <Txt variant="label" color="textSecondary" style={styles.flex}>
           This week
         </Txt>
         {streak ? (
-          <Txt variant="caption" color="textMuted" tabular>
-            {streak}
-          </Txt>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`${streak}. Open Progress`}
+            hitSlop={{ top: 12, bottom: 12, left: 8 }}
+            onPress={onOpenProgress}
+            style={({ pressed }) => [styles.streak, pressed && styles.pressed]}>
+            <Txt variant="caption" color="textMuted" tabular>
+              {streak}
+            </Txt>
+            <OpenArrow />
+          </Pressable>
         ) : null}
-        <OpenArrow />
       </View>
 
       <View style={styles.week}>
-        {week.map((day) => (
-          <View key={day.date} style={styles.day}>
-            <Txt
-              variant="caption"
-              color={day.isToday ? 'text' : 'textMuted'}
-              style={day.isToday && styles.todayLetter}>
-              {day.letter}
-            </Txt>
-            <View style={styles.dotBox}>
-              {day.state === 'future' ? (
-                <View style={[styles.futureDot, { backgroundColor: colors.border }]} />
-              ) : (
-                <View style={[styles.dot, dotStyle(day.state, colors)]} />
-              )}
-            </View>
-          </View>
-        ))}
+        {week.map((day) => {
+          const content = (
+            <>
+              <Txt
+                variant="caption"
+                color={day.isToday ? 'text' : 'textMuted'}
+                style={day.isToday && styles.todayLetter}>
+                {day.letter}
+              </Txt>
+              <View style={styles.dotBox}>
+                {day.state === 'future' ? (
+                  <View style={[styles.futureDot, { backgroundColor: colors.border }]} />
+                ) : (
+                  <View style={[styles.dot, dotStyle(day.state, colors)]} />
+                )}
+              </View>
+            </>
+          );
+          const workoutId = day.workoutId;
+          // Solo un día entrenado se puede tocar: abre la sesión de ese día.
+          if (workoutId === null) {
+            return (
+              <View
+                key={day.date}
+                accessible
+                accessibilityLabel={`${formatDayLong(day.date)}, not trained`}
+                style={styles.day}>
+                {content}
+              </View>
+            );
+          }
+          return (
+            <Pressable
+              key={day.date}
+              accessibilityRole="button"
+              accessibilityLabel={`${formatDayLong(day.date)}, trained. Open workout`}
+              onPress={() => onOpenWorkout(workoutId)}
+              style={({ pressed }) => [styles.day, pressed && styles.pressed]}>
+              {content}
+            </Pressable>
+          );
+        })}
       </View>
 
       <View style={styles.monthRow}>
@@ -107,7 +143,7 @@ export function ProgressGlance({ today, week, streakWeeks, month, onPress }: Pro
       <Txt variant="caption" color="textMuted" tabular>
         {month.previous === 0 ? `Nothing logged in ${before}` : `${before} by this day: ${month.previous}`}
       </Txt>
-    </Pressable>
+    </View>
   );
 }
 
@@ -160,8 +196,9 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   header: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 24 },
+  streak: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   week: { flexDirection: 'row', marginBottom: spacing.sm },
-  day: { flex: 1, alignItems: 'center', gap: spacing.xs },
+  day: { flex: 1, alignItems: 'center', gap: spacing.xs, paddingVertical: spacing.xs },
   todayLetter: { fontWeight: '700' },
   dotBox: { width: DOT, height: DOT, alignItems: 'center', justifyContent: 'center' },
   dot: { width: DOT, height: DOT, borderRadius: DOT / 2 },

@@ -3,7 +3,15 @@ import { Circle, G, Line, Path, Text as SvgText } from 'react-native-svg';
 import { fontSize, useTheme } from '@/constants/theme';
 import { axisGutter, ChartSurface } from './chart-surface';
 import { TIME_AXIS_HEIGHT, TimeAxis } from './time-axis';
-import { alignedStart, dayNumber, linearScale, nearestIndex, niceTicks, timeTicks } from './scale';
+import {
+  alignedStart,
+  dayNumber,
+  linearScale,
+  linePath,
+  nearestIndex,
+  niceTicks,
+  timeTicks,
+} from './scale';
 
 export interface LinePoint {
   /** 'YYYY-MM-DD'. El eje X es de tiempo real: los huecos sin entrenar se ven. */
@@ -68,7 +76,7 @@ export function LineChart({
       {(width) => {
         const xs = positions(width);
         const y = linearScale(min, max, plotBottom, PAD.top);
-        const path = points.map((p, i) => `${i === 0 ? 'M' : 'L'}${xs[i]},${y(p.value)}`).join(' ');
+        const path = linePath(points.map((p, i) => ({ date: p.date, x: xs[i], y: y(p.value) })));
         const labels = timeTicks(start(width), to, plotWidth(width), TICK_GAP);
         const selected = points[selectedIndex];
 

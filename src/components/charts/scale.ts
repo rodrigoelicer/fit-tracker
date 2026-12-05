@@ -165,3 +165,24 @@ export function barWidthFor(xs: readonly number[]): number {
   }
   return Math.max(BAR_MIN, Math.min(closest * 0.7, BAR_MAX));
 }
+
+/** Más días que esto entre dos sesiones (unos 2 meses) y el gráfico de línea no las une. */
+export const LINE_GAP_DAYS = 62;
+
+/**
+ * El trazo de un gráfico de línea: une cada sesión con la anterior, salvo cuando entre las dos
+ * pasaron más de `maxGapDays` días. Ahí la línea se corta, para no dibujar una progresión que no
+ * existió (por ejemplo, años sin entrenar); los puntos se siguen dibujando.
+ */
+export function linePath(
+  points: readonly { date: string; x: number; y: number }[],
+  maxGapDays = LINE_GAP_DAYS,
+): string {
+  return points
+    .map((point, i) => {
+      const jump = i === 0 || dayNumber(point.date) - dayNumber(points[i - 1].date) > maxGapDays;
+      return `${jump ? 'M' : 'L'}${point.x},${point.y}`;
+    })
+    .join(' ');
+}
+

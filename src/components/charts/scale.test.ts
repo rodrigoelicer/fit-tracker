@@ -4,6 +4,7 @@ import { formatMonthShort } from './month-label';
 import {
   alignedStart,
   barWidthFor,
+  linePath,
   dayNumber,
   linearScale,
   nearestIndex,
@@ -159,6 +160,31 @@ describe('alignedStart', () => {
 
   it('si la primera sesión ya cae en una marca, no cambia', () => {
     expect(alignedStart('2026-09-01', '2026-11-29', 300, 40)).toBe('2026-09-01');
+  });
+});
+
+describe('linePath', () => {
+  const at = (date: string, x: number) => ({ date, x, y: 10 });
+
+  it('une las sesiones con menos de 2 meses entre ellas', () => {
+    expect(linePath([at('2026-09-01', 0), at('2026-10-15', 50), at('2026-11-30', 100)])).toBe(
+      'M0,10 L50,10 L100,10',
+    );
+  });
+
+  it('corta la línea cuando pasan más de 2 meses, y la retoma después', () => {
+    const path = linePath([
+      at('2022-01-10', 0),
+      at('2022-02-01', 10),
+      at('2026-07-20', 200),
+      at('2026-08-01', 210),
+    ]);
+    expect(path).toBe('M0,10 L10,10 M200,10 L210,10');
+  });
+
+  it('62 días exactos todavía se unen; 63 ya no', () => {
+    expect(linePath([at('2026-01-01', 0), at('2026-03-04', 10)])).toBe('M0,10 L10,10');
+    expect(linePath([at('2026-01-01', 0), at('2026-03-05', 10)])).toBe('M0,10 M10,10');
   });
 });
 

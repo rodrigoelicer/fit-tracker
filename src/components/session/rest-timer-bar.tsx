@@ -1,7 +1,6 @@
 import { StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/ui/button';
-import { Icon } from '@/components/ui/icon';
 import { Txt } from '@/components/ui/txt';
 import { radius, spacing, useTheme } from '@/constants/theme';
 import { useDb } from '@/db/hooks';
@@ -23,27 +22,11 @@ export interface RestTimerBarProps {
 export function RestTimerBar({ inert = false }: RestTimerBarProps) {
   const db = useDb();
   const { colors } = useTheme();
-  const { state, remainingSeconds, finished } = useRestTimer();
+  const { state, remainingSeconds } = useRestTimer();
   const access = useNotificationAccess();
 
+  // Al llegar a cero el descanso se borra solo (ver `rest-timer`), y con él esta barra.
   if (!state) return null;
-
-  if (finished) {
-    return (
-      <View style={[styles.finishedRow, inert && styles.inert]}>
-        <Icon name="check_circle" size={32} color="positive" />
-        <View style={styles.flex}>
-          <Txt variant="heading">Rest over</Txt>
-          {state.exerciseName ? (
-            <Txt variant="caption" color="textSecondary" numberOfLines={1}>
-              {state.exerciseName}
-            </Txt>
-          ) : null}
-        </View>
-        <Button title="Close" variant="secondary" onPress={() => void stopRestTimer(db)} />
-      </View>
-    );
-  }
 
   const fraction = state.totalSeconds > 0 ? Math.min(1, remainingSeconds / state.totalSeconds) : 0;
 
@@ -129,11 +112,5 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
-  },
-  finishedRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    minHeight: 60,
   },
 });

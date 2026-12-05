@@ -111,16 +111,36 @@ function updateTicker(): void {
   }
 }
 
+/**
+ * Al llegar a cero el descanso se borra solo: no queda un "terminado" que haya que cerrar. El aviso
+ * de fin ya lo dio la notificación (o la vibración, con la app al frente) y la notificación con la
+ * cuenta la quita el servicio nativo. No se cancela nada programado: eso borraría de la bandeja el
+ * aviso de "Rest over" recién mostrado. Lo guardado en la base se limpia al iniciar (`initRestTimer`
+ * descarta un descanso vencido).
+ */
 function tick(): void {
   const { state } = snapshot;
   const now = Date.now();
-  snapshot = { state, now };
-  if (state && now >= state.endsAt && finishHapticFor !== state.endsAt) {
-    finishHapticFor = state.endsAt;
-    if (now - state.endsAt < LATE_HAPTIC_MS) hapticSuccess();
+  if (state && now >= state.endsAt) {
+    if (finishHapticFor !== state.endsAt) {
+      finishHapticFor = state.endsAt;
+      if (now - state.endsAt < LATE_HAPTIC_MS) hapticSuccess();
+    }
+    nextUp = null;
+    setTimerState(null);
+    return;
   }
+  snapshot = { state, now };
   updateTicker();
   emit();
+}
+
+// Al volver a la app, el tiempo se pone al día de inmediato (y un descanso vencido desaparece) en
+// vez de mostrar por un instante lo que quedaba al salir.
+if (isNative) {
+  AppState.addEventListener('change', (appState) => {
+    if (appState === 'active' && snapshot.state !== null) tick();
+  });
 }
 
 function subscribeAccess(listener: () => void): () => void {
@@ -312,19 +332,13 @@ function syncNotification(db: Db): Promise<void> {
 export function useRestTimer(): {
   state: RestTimerState | null;
   remainingSeconds: number;
-  finished: boolean;
 } {
   const { state, now } = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
-  if (!state) return { state: null, remainingSeconds: 0, finished: false };
-  const remainingMs = state.endsAt - now;
-  return {
-    state,
-    remainingSeconds: Math.max(0, Math.ceil(remainingMs / 1000)),
-    finished: remainingMs <= 0,
-  };
+  if (!state) return { state: null, remainingSeconds: 0 };
+  return { state, remainingSeconds: Math.max(0, Math.ceil((state.endsAt - now) / 1000)) };
 }
 
-/** true mientras hay un temporizador corriendo o recién terminado. No se vuelve a renderizar en cada tick. */
+/** true mientras corre un descanso. No se vuelve a renderizar en cada tick. */
 export function useHasRestTimer(): boolean {
   return useSyncExternalStore(subscribe, hasTimer, hasTimer);
 }

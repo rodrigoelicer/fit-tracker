@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
-import { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { useMemo, useRef, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -10,13 +10,19 @@ import { type DayCategory, type DayCell, type WeekColumn, getConsistency } from 
 import { useQuery } from '@/db/hooks';
 import { formatDayLong, todayIso } from '@/domain/dates';
 
+import { rangeStart, type ChartRange } from './chart-range';
+import { monthLabels, visibleYearLabels } from './heatmap-labels';
+import { RangePicker } from './range-picker';
+
 const GAP = 3;
 const LABEL_WIDTH = 14;
 const LABEL_GAP = spacing.xs;
 const MAX_CELL = 28;
+/** Más chicas ya no se pueden tocar: con más semanas de las que caben, el mapa se desliza. */
+const MIN_CELL = 14;
 const MONTH_ROW_HEIGHT = 18;
 const MONTH_LABEL_WIDTH = 28;
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const YEAR_LABEL_WIDTH = 36;
 /** Etiquetas de fila: solo lunes, miércoles y viernes para que quede tranquilo. */
 const ROW_LABELS = ['M', '', 'W', '', 'F', '', ''];
 
@@ -48,25 +54,6 @@ function capitalize(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
-/** Columna donde empieza cada mes, sin que dos etiquetas se pisen. */
-function monthLabels(columns: WeekColumn[], step: number): { index: number; text: string }[] {
-  const minColumns = Math.ceil(MONTH_LABEL_WIDTH / Math.max(step, 1));
-  const labels: { index: number; text: string }[] = [];
-  columns.forEach((column, index) => {
-    const month = Number(column.monday.slice(5, 7));
-    const previous = index > 0 ? Number(columns[index - 1].monday.slice(5, 7)) : null;
-    if (previous === month) return;
-    const last = labels[labels.length - 1];
-    if (last && index - last.index < minColumns) {
-      // El primer mes suele estar cortado: cede su sitio al siguiente.
-      if (labels.length === 1) labels.pop();
-      else return;
-    }
-    labels.push({ index, text: MONTHS[month - 1] });
-  });
-  return labels;
-}
-
 function describe(cell: DayCell): string {
   return cell.category ? CATEGORY_LABEL[cell.category] : 'no workout';
 }
@@ -83,13 +70,26 @@ function Swatch({ color }: { color: string }) {
   return <View style={[styles.swatch, { backgroundColor: color }]} />;
 }
 
-export function ConsistencyHeatmap({ weeks = 18 }: { weeks?: number }) {
+export function ConsistencyHeatmap() {
   const { colors } = useTheme();
   const router = useRouter();
   const today = todayIso();
-  const { data } = useQuery((db) => getConsistency(db, todayIso(), weeks), [weeks]);
+  const [range, setRange] = useState<ChartRange>('3m');
+  const { data } = useQuery((db) => {
+    const start = rangeStart(range, todayIso());
+    return getConsistency(db, todayIso(), start === null ? 'all' : { from: start });
+  }, [range]);
   const [width, setWidth] = useState(0);
   const [picked, setPicked] = useState<string | null>(null);
+  const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  // Cuánto se deslizó el mapa: el año de lo que se ve queda fijo a la izquierda.
+  const [scrollX, setScrollX] = useState(0);
+
+  const changeRange = (next: ChartRange) => {
+    setRange(next);
+    // El día elegido puede quedar fuera del periodo nuevo: se vuelve al último entrenado.
+    setPicked(null);
+  };
 
   const columns = data?.weeks;
   const selectedDate = picked ?? (columns ? defaultSelection(columns, today) : null);
@@ -98,18 +98,19 @@ export function ConsistencyHeatmap({ weeks = 18 }: { weeks?: number }) {
     [columns, selectedDate],
   );
 
-  if (data) {
-    const hasNotes = data.weeks.some((week) => week.days.some((day) => day.note));
-    if (data.trainedDays === 0 && !hasNotes) return null;
-  }
+  if (data && !data.hasHistory) return null;
 
-  const count = data?.weeks.length ?? weeks;
+  const count = data?.weeks.length ?? 14;
   const available = width - LABEL_WIDTH - LABEL_GAP;
   const cell = Math.max(
-    4,
+    MIN_CELL,
     Math.min(MAX_CELL, Math.floor((available - (count - 1) * GAP) / count)),
   );
   const step = cell + GAP;
+  const gridWidth = count * cell + (count - 1) * GAP;
+  const scrolls = gridWidth > available;
+  const years = data ? visibleYearLabels(data.weeks, step, YEAR_LABEL_WIDTH, scrollX) : [];
+  const headerHeight = MONTH_ROW_HEIGHT * (years.length > 0 ? 2 : 1);
   const dot = Math.max(5, Math.round(cell * 0.36));
   const radiusCell = Math.max(2, Math.round(cell / 4));
 
@@ -128,6 +129,10 @@ export function ConsistencyHeatmap({ weeks = 18 }: { weeks?: number }) {
       height: cell,
       borderRadius: radiusCell,
     };
+    if (day.beforeStart) {
+      // Días de la primera semana anteriores al periodo: el hueco muestra dónde empieza.
+      return <View key={day.date} importantForAccessibility="no-hide-descendants" style={base} />;
+    }
     if (day.inFuture) {
       return (
         <View
@@ -180,41 +185,76 @@ export function ConsistencyHeatmap({ weeks = 18 }: { weeks?: number }) {
       <Txt variant="caption" color="textSecondary">
         {subtitle}
       </Txt>
+      <RangePicker value={range} onChange={changeRange} />
 
       <View
         style={styles.gridArea}
         onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>
         {data && width > 0 ? (
-          <>
-            <View style={styles.monthRow}>
-              {monthLabels(data.weeks, step).map((label) => (
-                <Txt
-                  key={label.index}
-                  variant="caption"
-                  color="textMuted"
-                  numberOfLines={1}
-                  style={[styles.month, { left: LABEL_WIDTH + LABEL_GAP + label.index * step }]}>
-                  {label.text}
-                </Txt>
-              ))}
-            </View>
-            <View style={styles.grid}>
-              <View style={[styles.rowLabels, { width: LABEL_WIDTH, marginRight: LABEL_GAP }]}>
-                {ROW_LABELS.map((text, row) => (
-                  <View key={row} style={[styles.rowLabel, { height: cell }]}>
-                    <Txt variant="caption" color="textMuted" numberOfLines={1}>
-                      {text}
-                    </Txt>
-                  </View>
-                ))}
-              </View>
-              {data.weeks.map((week) => (
-                <View key={week.monday} style={styles.column}>
-                  {week.days.map(renderCell)}
+          <View style={styles.gridRow}>
+            {/* Los días de la semana quedan fijos a la izquierda; las semanas se deslizan. */}
+            <View
+              style={[
+                styles.rowLabels,
+                { width: LABEL_WIDTH, marginRight: LABEL_GAP, paddingTop: headerHeight },
+              ]}>
+              {ROW_LABELS.map((text, row) => (
+                <View key={row} style={[styles.rowLabel, { height: cell }]}>
+                  <Txt variant="caption" color="textMuted" numberOfLines={1}>
+                    {text}
+                  </Txt>
                 </View>
               ))}
             </View>
-          </>
+            <ScrollView
+              ref={scroll}
+              horizontal
+              scrollEnabled={scrolls}
+              showsHorizontalScrollIndicator={false}
+              scrollEventThrottle={32}
+              onScroll={(event) => setScrollX(event.nativeEvent.contentOffset.x)}
+              // Parte mostrando lo más reciente, al final.
+              onContentSizeChange={(contentWidth) => {
+                scroll.current?.scrollToEnd({ animated: false });
+                setScrollX(Math.max(0, contentWidth - available));
+              }}>
+              <View style={{ width: gridWidth }}>
+                {years.length > 0 ? (
+                  <View style={styles.labelRow}>
+                    {years.map((label) => (
+                      <Txt
+                        key={label.text}
+                        variant="caption"
+                        color="textSecondary"
+                        numberOfLines={1}
+                        style={[styles.year, { left: label.left }]}>
+                        {label.text}
+                      </Txt>
+                    ))}
+                  </View>
+                ) : null}
+                <View style={styles.labelRow}>
+                  {monthLabels(data.weeks, step, MONTH_LABEL_WIDTH).map((label) => (
+                    <Txt
+                      key={label.index}
+                      variant="caption"
+                      color="textMuted"
+                      numberOfLines={1}
+                      style={[styles.month, { left: label.index * step }]}>
+                      {label.text}
+                    </Txt>
+                  ))}
+                </View>
+                <View style={styles.grid}>
+                  {data.weeks.map((week) => (
+                    <View key={week.monday} style={styles.column}>
+                      {week.days.map(renderCell)}
+                    </View>
+                  ))}
+                </View>
+              </View>
+            </ScrollView>
+          </View>
         ) : (
           // Mismo alto que la tarjeta cargada para que la pantalla no salte.
           <View style={styles.placeholder} />
@@ -268,8 +308,10 @@ export function ConsistencyHeatmap({ weeks = 18 }: { weeks?: number }) {
 const styles = StyleSheet.create({
   gridArea: { marginTop: spacing.sm },
   placeholder: { height: touchTarget * 3 },
-  monthRow: { height: MONTH_ROW_HEIGHT },
+  gridRow: { flexDirection: 'row' },
+  labelRow: { height: MONTH_ROW_HEIGHT },
   month: { position: 'absolute', top: 0, width: MONTH_LABEL_WIDTH },
+  year: { position: 'absolute', top: 0, width: YEAR_LABEL_WIDTH, fontWeight: '600' },
   grid: { flexDirection: 'row', gap: GAP },
   rowLabels: { gap: GAP },
   rowLabel: { justifyContent: 'center', overflow: 'visible' },

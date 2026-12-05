@@ -172,6 +172,70 @@ describe('getConsistency (casos armados)', () => {
   });
 });
 
+describe('getConsistency por periodo', () => {
+  it('desde una fecha: la primera semana parte ese día y lo anterior no se muestra ni se cuenta', async () => {
+    const db = await createMigratedTestDb();
+    await seed(db, [
+      { date: '2026-08-31', exercises: [['Dumbbell curl', 1]] }, // lunes, antes del inicio
+      { date: '2026-09-05', exercises: [['Dumbbell curl', 1]] }, // sábado, dentro
+    ]);
+    const result = await getConsistency(db, TODAY, { from: '2026-09-04' });
+    expect(result.weeks[0].monday).toBe('2026-08-31');
+    expect(result.weeks[result.weeks.length - 1].monday).toBe('2026-11-23');
+    expect(result.weeks[0].days.map((day) => day.beforeStart)).toEqual([
+      true, true, true, true, false, false, false,
+    ]);
+    expect(cell(result, '2026-08-31')).toMatchObject({ category: null, workoutId: null });
+    expect(cell(result, '2026-09-05').category).toBe('fuerza');
+    expect(result.trainedDays).toBe(1);
+  });
+
+  it('todo el historial parte en la semana de la primera sesión o nota', async () => {
+    const db = await createMigratedTestDb();
+    await seed(db, [
+      { date: '2022-03-10', exercises: [['Running', 1]] },
+      { date: '2026-11-24', exercises: [['Running', 1]] },
+    ]);
+    const result = await getConsistency(db, TODAY, 'all');
+    expect(result.weeks[0].monday).toBe('2022-03-07');
+    expect(result.weeks[0].days[3]).toMatchObject({ date: '2022-03-10', category: 'cardio' });
+    expect(result.trainedDays).toBe(2);
+
+    await addDayNote(db, '2021-12-01', 'Start');
+    expect((await getConsistency(db, TODAY, 'all')).weeks[0].monday).toBe('2021-11-29');
+  });
+
+  it('la racha se cuenta en todo el historial, aunque el periodo sea más corto', async () => {
+    const db = await createMigratedTestDb();
+    await seed(db, [
+      { date: '2026-11-03', exercises: [['Dumbbell curl', 1]] },
+      { date: '2026-11-10', exercises: [['Dumbbell curl', 1]] },
+      { date: '2026-11-17', exercises: [['Dumbbell curl', 1]] },
+      { date: '2026-11-24', exercises: [['Dumbbell curl', 1]] },
+    ]);
+    const result = await getConsistency(db, TODAY, 2);
+    expect(result.weeks).toHaveLength(2);
+    expect(result.streakWeeks).toBe(4);
+  });
+
+  it('el promedio no cuenta los días de esta semana que todavía no pasan', async () => {
+    const db = await createMigratedTestDb();
+    await seed(db, [
+      { date: '2026-11-16', exercises: [['Dumbbell curl', 1]] },
+      { date: '2026-11-23', exercises: [['Dumbbell curl', 1]] },
+    ]);
+    // Miércoles: van 7 + 3 días, o sea 10/7 semanas, y 2 días entrenados.
+    expect((await getConsistency(db, '2026-11-25', 2)).averageDaysPerWeek).toBe(1.4);
+  });
+
+  it('sin sesiones ni notas no hay historial; con solo una nota, sí', async () => {
+    const db = await createMigratedTestDb();
+    expect((await getConsistency(db, TODAY, 'all')).hasHistory).toBe(false);
+    await addDayNote(db, '2026-11-25', 'Rest');
+    expect((await getConsistency(db, TODAY, 2)).hasHistory).toBe(true);
+  });
+});
+
 describe.skipIf(REAL_NOTES === null)('getConsistency con el historial real', () => {
   it('coincide con el cálculo hecho a mano sobre las notas', async () => {
     const notes = REAL_NOTES ?? '';

@@ -5,7 +5,6 @@ import { Pressable, StyleSheet, Switch, View } from 'react-native';
 import { BarChart } from '@/components/charts/bar-chart';
 import { LineChart } from '@/components/charts/line-chart';
 import {
-  CHART_RANGES,
   defaultRange,
   filterByRange,
   rangeDomain,
@@ -14,6 +13,7 @@ import {
 } from '@/components/stats/chart-range';
 import { buildMetrics, describeSession, repSegments } from '@/components/stats/exercise-metrics';
 import { buildTiles } from '@/components/stats/exercise-tiles';
+import { RangePicker } from '@/components/stats/range-picker';
 import { categoryTitle, exerciseType } from '@/components/exercises/exercise-list';
 import { IconButton } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -130,28 +130,7 @@ export default function ExerciseScreen() {
         )}
 
         {metric.items.length >= 1 ? (
-          <View style={styles.ranges}>
-            {CHART_RANGES.map((option) => {
-              const active = option.key === range;
-              return (
-                <Pressable
-                  key={option.key}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: active }}
-                  hitSlop={6}
-                  onPress={() => setRangeKey(option.key)}
-                  style={[
-                    styles.range,
-                    { borderColor: active ? colors.accent : colors.border },
-                    active && { backgroundColor: colors.accentSoft },
-                  ]}>
-                  <Txt variant="label" color={active ? 'accent' : 'textSecondary'}>
-                    {option.label}
-                  </Txt>
-                </Pressable>
-              );
-            })}
-          </View>
+          <RangePicker value={range} onChange={setRangeKey} />
         ) : null}
 
         {items.length >= 1 ? (
@@ -337,14 +316,6 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
   },
   tileText: { flex: 1, gap: 2 },
-  ranges: { flexDirection: 'row', gap: spacing.sm },
-  range: {
-    minHeight: 36,
-    paddingHorizontal: spacing.md,
-    justifyContent: 'center',
-    borderRadius: radius.pill,
-    borderWidth: 1,
-  },
   legend: { flexDirection: 'row', gap: spacing.lg },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   swatch: { width: 12, height: 12, borderRadius: 3, borderWidth: 1.5 },

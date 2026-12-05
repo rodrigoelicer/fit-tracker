@@ -92,7 +92,9 @@ describe('historial de dos años', () => {
 
     const [consistency, consistencyQueries] = await measure(() => getConsistency(db, TODAY));
     expect(consistency.weeks).toHaveLength(18);
-    expect(consistencyQueries).toBeLessThanOrEqual(3);
+    // Sesiones y notas del periodo, más los días entrenados y la primera nota de todo el historial
+    // (para la racha y para el periodo completo): siempre 4, haya las sesiones que haya.
+    expect(consistencyQueries).toBeLessThanOrEqual(4);
 
     const [records, recordQueries] = await measure(() => listRecordEvents(db));
     expect(records.length).toBeGreaterThan(0);

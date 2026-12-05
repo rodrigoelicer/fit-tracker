@@ -9,6 +9,8 @@ export type DayCategory = ExerciseCategory | 'otro';
 export interface DayCell {
   date: string;
   inFuture: boolean;
+  /** Antes del inicio del periodo: la semana empieza antes y ese día no se muestra ni se cuenta. */
+  beforeStart: boolean;
   category: DayCategory | null;
   workoutId: number | null;
   summary: string;
@@ -26,9 +28,18 @@ export interface Consistency {
   weeks: WeekColumn[];
   trainedDays: number;
   averageDaysPerWeek: number;
+  /** Semanas seguidas con algún día entrenado, contadas en todo el historial y no solo en el periodo. */
   streakWeeks: number;
   byCategory: Record<DayCategory, number>;
+  /** Hay alguna sesión o nota, en cualquier fecha: si no, no hay nada que mostrar. */
+  hasHistory: boolean;
 }
+
+/**
+ * Qué periodo cubre el mapa: un número de semanas hasta la actual, desde un día (`from`, por
+ * ejemplo hace 3 meses) o todo el historial (desde la primera sesión o nota).
+ */
+export type ConsistencySpan = number | { from: string } | 'all';
 
 export const DEFAULT_WEEKS = 18;
 
@@ -36,6 +47,40 @@ export const DEFAULT_WEEKS = 18;
 export function mondayOf(iso: string): string {
   const weekday = parseIsoDate(iso).getDay(); // 0 = domingo
   return addDays(iso, -((weekday + 6) % 7));
+}
+
+/** Cuántas columnas (semanas de lunes a domingo) van desde la semana de `from` hasta la de `today`. */
+export function weeksBetween(from: string, today: string): number {
+  const ms = parseIsoDate(mondayOf(today)).getTime() - parseIsoDate(mondayOf(from)).getTime();
+  // Redondeo: un cambio de horario hace que una semana dure una hora más o menos.
+  return Math.max(1, Math.round(ms / (7 * 86_400_000)) + 1);
+}
+
+/** Días entrenados (con una sesión terminada o con alguna serie hecha) hasta hoy, en todo el historial. */
+async function trainedDates(db: Db, today: string): Promise<string[]> {
+  const rows = await db.getAllAsync<{ date: string }>(
+    `SELECT DISTINCT w.date AS date FROM workouts w
+     WHERE w.date <= ?
+       AND (w.finished_at IS NOT NULL OR EXISTS (
+         SELECT 1 FROM workout_exercises we JOIN sets s ON s.workout_exercise_id = we.id
+         WHERE we.workout_id = w.id AND s.done = 1))
+     ORDER BY w.date`,
+    [today],
+  );
+  return rows.map((row) => row.date);
+}
+
+/** Semanas seguidas con algún día entrenado; si la semana actual va vacía, se cuenta desde la anterior. */
+function streakFrom(dates: readonly string[], today: string): number {
+  const weeks = new Set(dates.map(mondayOf));
+  let monday = mondayOf(today);
+  if (!weeks.has(monday)) monday = addDays(monday, -7);
+  let streak = 0;
+  while (weeks.has(monday)) {
+    streak += 1;
+    monday = addDays(monday, -7);
+  }
+  return streak;
 }
 
 interface Row {
@@ -67,10 +112,27 @@ function unique(values: string[]): string[] {
 export async function getConsistency(
   db: Db,
   today: string,
-  weeks: number = DEFAULT_WEEKS,
+  span: ConsistencySpan = DEFAULT_WEEKS,
 ): Promise<Consistency> {
+  const history = await trainedDates(db, today);
+  const firstNote = await db.getFirstAsync<{ date: string | null }>(
+    'SELECT MIN(date) AS date FROM day_notes WHERE date <= ?',
+    [today],
+  );
+  const firstNoteDate = firstNote?.date ?? null;
+
   const lastMonday = mondayOf(today);
-  const firstMonday = addDays(lastMonday, -7 * (weeks - 1));
+  let start: string;
+  if (typeof span === 'number') {
+    start = addDays(lastMonday, -7 * (Math.max(1, span) - 1));
+  } else if (span === 'all') {
+    const candidates = [history[0], firstNoteDate].filter((d): d is string => !!d).sort();
+    start = candidates[0] ?? today;
+  } else {
+    start = span.from > today ? today : span.from;
+  }
+  const weeks = weeksBetween(start, today);
+  const firstMonday = mondayOf(start);
   const lastDay = addDays(lastMonday, 6);
 
   // Una fila por ejercicio de cada sesión, con sus series hechas; las sesiones sin ejercicios salen con NULL.
@@ -141,6 +203,8 @@ export async function getConsistency(
   const byCategory: Record<DayCategory, number> = { fuerza: 0, calistenia: 0, cardio: 0, otro: 0 };
   const columns: WeekColumn[] = [];
   let trainedDays = 0;
+  // Días transcurridos dentro del periodo: el promedio no cuenta los que faltan de esta semana.
+  let shownDays = 0;
   for (let w = 0; w < weeks; w += 1) {
     const monday = addDays(firstMonday, 7 * w);
     const cells: DayCell[] = [];
@@ -148,8 +212,9 @@ export async function getConsistency(
     for (let d = 0; d < 7; d += 1) {
       const date = addDays(monday, d);
       const inFuture = date > today;
-      const day = inFuture ? undefined : days.get(date);
-      const noteList = notesByDate.get(date);
+      const beforeStart = date < start;
+      const day = inFuture || beforeStart ? undefined : days.get(date);
+      const noteList = beforeStart ? undefined : notesByDate.get(date);
       let category: DayCategory | null = null;
       let summary = '';
       if (day) {
@@ -159,9 +224,11 @@ export async function getConsistency(
         byCategory[category] += 1;
         weekTrained += 1;
       }
+      if (!inFuture && !beforeStart) shownDays += 1;
       cells.push({
         date,
         inFuture,
+        beforeStart,
         category,
         workoutId: day?.workoutId ?? null,
         summary,
@@ -172,19 +239,12 @@ export async function getConsistency(
     columns.push({ monday, days: cells, trainedDays: weekTrained });
   }
 
-  let streakWeeks = 0;
-  let index = columns.length - 1;
-  if (index >= 0 && columns[index].trainedDays === 0) index -= 1;
-  while (index >= 0 && columns[index].trainedDays > 0) {
-    streakWeeks += 1;
-    index -= 1;
-  }
-
   return {
     weeks: columns,
     trainedDays,
-    averageDaysPerWeek: weeks > 0 ? Math.round((trainedDays / weeks) * 10) / 10 : 0,
-    streakWeeks,
+    averageDaysPerWeek: shownDays > 0 ? Math.round((trainedDays / (shownDays / 7)) * 10) / 10 : 0,
+    streakWeeks: streakFrom(history, today),
     byCategory,
+    hasHistory: history.length > 0 || firstNoteDate !== null,
   };
 }

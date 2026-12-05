@@ -1,6 +1,8 @@
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import { SQLiteProvider } from 'expo-sqlite';
 import { StatusBar } from 'expo-status-bar';
+import * as SystemUI from 'expo-system-ui';
+import { useEffect } from 'react';
 
 import { useTheme } from '@/constants/theme';
 import { fromExpo } from '@/db/expo-db';
@@ -13,6 +15,13 @@ applyThemePreference();
 export default function RootLayout() {
   const { colors, scheme } = useTheme();
   const base = scheme === 'dark' ? DarkTheme : DefaultTheme;
+
+  // El fondo de la ventana de Android sigue el modo del sistema, no el tema elegido en Settings.
+  // Al abrir otra pantalla, la nueva entra deslizándose y deja a la vista ese fondo: con el
+  // teléfono en claro y la app en oscuro, se veía una franja blanca a la derecha.
+  useEffect(() => {
+    SystemUI.setBackgroundColorAsync(colors.background).catch(() => {});
+  }, [colors.background]);
   const navigationTheme = {
     ...base,
     colors: {

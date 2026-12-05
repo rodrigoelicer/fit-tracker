@@ -18,8 +18,6 @@ import {
 export interface BarSegment {
   value: number;
   fill: string;
-  /** Contorno opcional, para que un tono claro se distinga del fondo. */
-  stroke?: string;
 }
 
 export interface Bar {
@@ -122,11 +120,24 @@ export function BarChart({
                 </SvgText>
               </G>
             ))}
+            {/* La barra elegida se marca con una línea punteada detrás, como en el gráfico de línea:
+                atenuar las demás confundía su color con el tono claro de las reps con banda. */}
+            {bars[selectedIndex] ? (
+              <Line
+                x1={xs[selectedIndex]}
+                x2={xs[selectedIndex]}
+                y1={PAD.top}
+                y2={plotBottom}
+                stroke={colors.textMuted}
+                strokeWidth={1}
+                strokeDasharray="3 3"
+              />
+            ) : null}
             {bars.map((bar, i) => {
               let acc = 0;
               const visible = bar.segments.filter((s) => s.value > 0);
               return (
-                <G key={bar.date + i} opacity={i === selectedIndex ? 1 : 0.55}>
+                <G key={bar.date + i}>
                   {visible.map((segment, k) => {
                     const top = y(acc + segment.value);
                     const bottom = y(acc);
@@ -137,8 +148,6 @@ export function BarChart({
                         key={k}
                         d={barPath(xs[i] - barWidth / 2, top, barWidth, Math.max(1, bottom - top), isTop)}
                         fill={segment.fill}
-                        stroke={segment.stroke}
-                        strokeWidth={segment.stroke ? 1.5 : 0}
                       />
                     );
                   })}

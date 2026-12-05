@@ -112,16 +112,19 @@ export function buildMetrics(exercise: Exercise, series: readonly ExerciseSessio
   return metrics;
 }
 
-/** Segmentos de una barra: sin ayuda abajo, con banda encima en un tono claro con contorno. */
+/**
+ * Segmentos de una barra: las reps sin ayuda abajo, en el color del acento, y las reps con banda
+ * encima, en un tono más claro y sólido del mismo color (se lee como una sola barra de dos tonos).
+ */
 export function repSegments(
   point: ExerciseSessionPoint,
-  colors: { accent: string; accentSoft: string },
+  colors: { accent: string; accentTint: string },
   stacked: boolean,
 ): BarSegment[] {
   if (!stacked) return [{ value: point.reps, fill: colors.accent }];
   return [
     { value: point.reps, fill: colors.accent },
-    { value: point.bandReps, fill: colors.accentSoft, stroke: colors.accent },
+    { value: point.bandReps, fill: colors.accentTint },
   ];
 }
 

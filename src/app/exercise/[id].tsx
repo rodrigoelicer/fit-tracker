@@ -172,13 +172,13 @@ export default function ExerciseScreen() {
         {stacked ? (
           <View style={styles.legend}>
             <View style={styles.legendItem}>
-              <View style={[styles.swatch, { backgroundColor: colors.accent, borderColor: colors.accent }]} />
+              <View style={[styles.swatch, { backgroundColor: colors.accent }]} />
               <Txt variant="caption" color="textSecondary">
                 Unassisted
               </Txt>
             </View>
             <View style={styles.legendItem}>
-              <View style={[styles.swatch, { backgroundColor: colors.accentSoft, borderColor: colors.accent }]} />
+              <View style={[styles.swatch, { backgroundColor: colors.accentTint }]} />
               <Txt variant="caption" color="textSecondary">
                 With band
               </Txt>
@@ -318,7 +318,7 @@ const styles = StyleSheet.create({
   tileText: { flex: 1, gap: 2 },
   legend: { flexDirection: 'row', gap: spacing.lg },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
-  swatch: { width: 12, height: 12, borderRadius: 3, borderWidth: 1.5 },
+  swatch: { width: 12, height: 12, borderRadius: 3 },
   detail: { gap: 2, minHeight: 40 },
   restControl: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   restValue: { minWidth: 96 },

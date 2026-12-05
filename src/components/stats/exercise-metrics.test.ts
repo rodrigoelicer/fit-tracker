@@ -43,8 +43,11 @@ describe('pull ups con peso agregado y medias reps', () => {
     expect(metrics.map((m) => m.key)).toEqual(['reps']);
     expect(metrics[0].items.map((i) => i.value)).toEqual([30, 26]);
     expect(metrics[0].formatValue(weighted)).toBe('24.5 unassisted · 1.5 with band');
-    const colors = { accent: 'a', accentSoft: 'b' };
-    expect(repSegments(weighted, colors, true).map((s) => s.value)).toEqual([24.5, 1.5]);
+    const colors = { accent: 'a', accentTint: 'b' };
+    expect(repSegments(weighted, colors, true)).toEqual([
+      { value: 24.5, fill: 'a' },
+      { value: 1.5, fill: 'b' },
+    ]);
   });
 
   it('la sesión reciente menciona el peso agregado sin cambiar las reps', () => {

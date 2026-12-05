@@ -15,6 +15,8 @@ export const palette = {
     textMuted: '#8A909C',
     accent: '#3D4EE6',
     accentSoft: '#E4E7FD',
+    /** Tono más claro del acento, para la parte secundaria de una barra (reps con banda). */
+    accentTint: '#A8AFF4',
     onAccent: '#FFFFFF',
     /** Cambio a favor (subió). */
     positive: '#16794C',
@@ -36,6 +38,7 @@ export const palette = {
     textMuted: '#7C828D',
     accent: '#8C97FF',
     accentSoft: '#262B52',
+    accentTint: '#535A90',
     onAccent: '#0E0F12',
     positive: '#4ADE80',
     negative: '#FB923C',

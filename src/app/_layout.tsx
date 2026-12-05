@@ -1,16 +1,22 @@
+import { BarlowCondensed_600SemiBold } from '@expo-google-fonts/barlow-condensed/600SemiBold';
+import { useFonts } from 'expo-font';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
+import * as SplashScreen from 'expo-splash-screen';
 import { SQLiteProvider } from 'expo-sqlite';
 import { StatusBar } from 'expo-status-bar';
 import * as SystemUI from 'expo-system-ui';
 import { useEffect } from 'react';
 
-import { useTheme } from '@/constants/theme';
+import { numberFont, useTheme } from '@/constants/theme';
 import { fromExpo } from '@/db/expo-db';
 import { DATABASE_NAME, migrate } from '@/db/schema';
 import { applyThemePreference } from '@/services/appearance';
 
 // Antes de dibujar nada, para que la app no parta en claro y cambie a oscuro a la vista.
 applyThemePreference();
+// La pantalla de arranque se queda hasta que cargue la fuente de los números: si no, el reloj y los
+// contadores se verían un instante con otra fuente y saltarían de tamaño.
+SplashScreen.preventAutoHideAsync().catch(() => {});
 
 export default function RootLayout() {
   const { colors, scheme } = useTheme();
@@ -22,6 +28,16 @@ export default function RootLayout() {
   useEffect(() => {
     SystemUI.setBackgroundColorAsync(colors.background).catch(() => {});
   }, [colors.background]);
+
+  // Solo la cara que se usa (600), no toda la familia. Si falla, la app sigue con la fuente del
+  // sistema en vez de quedarse en la pantalla de arranque.
+  const [fontLoaded, fontError] = useFonts({ [numberFont]: BarlowCondensed_600SemiBold });
+  const ready = fontLoaded || fontError !== null;
+  useEffect(() => {
+    if (ready) SplashScreen.hideAsync().catch(() => {});
+  }, [ready]);
+  if (!ready) return null;
+
   const navigationTheme = {
     ...base,
     colors: {

@@ -35,7 +35,7 @@ export function RestTimerBar({ inert = false }: RestTimerBarProps) {
     <View style={[styles.container, inert && styles.inert]}>
       <RestProgressLine fraction={fraction} />
       <View style={styles.row}>
-        <Txt variant="title" tabular accessibilityLabel={`Rest, ${clock} left`}>
+        <Txt variant="title" tabular score accessibilityLabel={`Rest, ${clock} left`}>
           {clock}
         </Txt>
         <View style={styles.info}>

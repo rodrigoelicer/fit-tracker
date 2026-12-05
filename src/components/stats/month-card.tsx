@@ -50,12 +50,12 @@ function Row({
       <Txt variant="body" color="textSecondary" style={styles.label}>
         {tableLabel(line)}
       </Txt>
-      <Txt variant="bodyStrong" tabular style={[styles.number, { width: CURRENT_WIDTH }]}>
+      <Txt variant="bodyStrong" tabular score style={[styles.number, { width: CURRENT_WIDTH }]}>
         {current}
       </Txt>
       {compare ? (
         <>
-          <Txt variant="body" color="textMuted" tabular style={[styles.number, { width: PREVIOUS_WIDTH }]}>
+          <Txt variant="body" color="textMuted" tabular score style={[styles.number, { width: PREVIOUS_WIDTH }]}>
             {previous}
           </Txt>
           <Txt variant="label" color="textMuted" tabular style={[styles.number, { width: DIFFERENCE_WIDTH }]}>

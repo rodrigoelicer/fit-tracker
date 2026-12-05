@@ -43,7 +43,7 @@ export function RestTimerMini() {
       style={({ pressed }) => [styles.container, pressed && styles.pressed]}>
       <RestProgressLine fraction={fraction} />
       <View style={styles.row}>
-        <Txt variant="heading" tabular>
+        <Txt variant="heading" tabular score>
           {clock}
         </Txt>
         <Txt variant="label" color="textSecondary" numberOfLines={1} style={styles.label}>

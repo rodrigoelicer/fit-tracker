@@ -84,6 +84,14 @@ export const fontSize = {
   display: 40,
 } as const;
 
+/**
+ * Fuente de los números grandes (reloj del descanso, contadores, la marca de un ejercicio, la tabla
+ * del mes): condensada, como un tablero de gimnasio. Se carga en el layout raíz.
+ */
+export const numberFont = 'BarlowCondensed_600SemiBold';
+/** A igual tamaño la condensada se ve más chica: los números con ella van un poco más grandes. */
+export const NUMBER_FONT_SCALE = 1.15;
+
 /** Alto mínimo de cualquier cosa que se toca: la app se usa con una mano entre series. */
 export const touchTarget = 48;
 

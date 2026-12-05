@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 
-import { fontSize, radius, spacing, useTheme } from '@/constants/theme';
+import { fontSize, NUMBER_FONT_SCALE, numberFont, radius, spacing, useTheme } from '@/constants/theme';
 
 import { IconButton } from './button';
 import { stepValue } from './step';
@@ -39,10 +39,10 @@ export interface StepperProps {
 }
 
 /**
- * Número de `stretch`: en una celda de unos 170 dp, con los dos botones, "102.5" cabe con 32 y
- * no con el `display` de 40.
+ * Número de `stretch`: en una celda de unos 170 dp, con los dos botones. Con la fuente condensada
+ * "102.5" cabe a 37 (la misma cifra que 32 en Roboto); el `display` de 40 no cabría.
  */
-const STRETCH_FONT_SIZE = 32;
+const STRETCH_FONT_SIZE = Math.round(32 * NUMBER_FONT_SCALE);
 
 function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
@@ -118,7 +118,11 @@ export function Stepper({
   const stretch = size === 'stretch';
   const buttonSize = size === 'lg' ? 56 : 44;
   const numberSize =
-    size === 'lg' ? fontSize.display : stretch ? STRETCH_FONT_SIZE : fontSize.heading;
+    size === 'lg'
+      ? Math.round(fontSize.display * NUMBER_FONT_SCALE)
+      : stretch
+        ? STRETCH_FONT_SIZE
+        : Math.round(fontSize.heading * NUMBER_FONT_SCALE);
 
   return (
     <View style={[styles.row, stretch && styles.stretchRow]}>
@@ -147,7 +151,8 @@ export function Stepper({
           onSubmitEditing={endEditing}
           style={[
             styles.input,
-            { color: colors.text, fontSize: numberSize },
+            // La fuente de marcador; sin negrita, que la trae la fuente.
+            { color: colors.text, fontSize: numberSize, fontFamily: numberFont, fontWeight: 'normal' },
           ]}
         />
         {unit ? (

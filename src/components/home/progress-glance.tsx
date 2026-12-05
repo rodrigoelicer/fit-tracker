@@ -125,7 +125,7 @@ export function ProgressGlance({
         <Txt variant="label" color="textSecondary" style={styles.flex}>
           {monthName(today)}
         </Txt>
-        <Txt variant="bodyStrong" tabular>
+        <Txt variant="bodyStrong" tabular score>
           {days}
         </Txt>
       </View>
@@ -178,7 +178,7 @@ export function RecentRecordRow({
           {formatAgo(record.date, today)}
         </Txt>
       </View>
-      <Txt variant="bodyStrong" tabular>
+      <Txt variant="bodyStrong" tabular score>
         {value}
       </Txt>
       <OpenArrow />

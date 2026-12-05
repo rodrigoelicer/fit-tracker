@@ -117,7 +117,7 @@ export default function ExerciseScreen() {
           style={({ pressed }) => [styles.hero, pressed && styles.pressed]}>
           <View style={styles.heroText}>
             <View style={styles.heroValue}>
-              <Txt variant="display" tabular>
+              <Txt variant="display" tabular score>
                 {bestMark.value}
               </Txt>
               <RecordBadge metric={recordMetricsFor(exercise)[0]} />

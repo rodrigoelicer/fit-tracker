@@ -38,7 +38,13 @@ export function GroupRow({ title, caption, expanded, onPress, level = 'primary' 
           {caption}
         </Txt>
       </View>
-      <Icon name={expanded ? 'expand_less' : 'expand_more'} size={24} color="textMuted" />
+      {/* Triángulo relleno, no la flecha delgada: esa queda solo para lo que abre otra pantalla. */}
+      <Icon
+        name={expanded ? 'arrow_drop_up' : 'arrow_drop_down'}
+        size={32}
+        color="textMuted"
+        style={styles.toggle}
+      />
     </Pressable>
   );
 }
@@ -55,5 +61,7 @@ const styles = StyleSheet.create({
   primary: { minHeight: touchTarget + spacing.md },
   secondary: { minHeight: touchTarget, borderWidth: StyleSheet.hairlineWidth },
   text: { gap: 2 },
+  // Más grande que la flecha de 24 de las tarjetas: se corre a la derecha para quedar en su misma columna.
+  toggle: { marginRight: -spacing.xs },
   pressed: { opacity: 0.7 },
 });
